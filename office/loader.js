@@ -11,6 +11,8 @@
   var APP = document.currentScript.getAttribute('data-app') || 'https://ws.beaduniverse.kr/';
   var here = location.origin + '/office/';
   var page = document.currentScript.getAttribute('data-page');
+  // 홈 화면 설치 정보: data-manifest 가 있으면 그 사이트 것을, 없으면 오피스앱 것을 쓴다
+  var manifest = new URL(document.currentScript.getAttribute('data-manifest') || here + 'manifest.json', location.href).href;
   var base = APP + page.replace(/[^/]*$/, '');
 
   var guard = '<script>' +
@@ -45,7 +47,7 @@
         .replace('href="./agents.html"', 'href="' + here + 'agents.html"')
         .replace('<a href="./">', '<a href="' + here + '">')
         .replace(/`meta-ads\/report\.html\?/g, '`' + here + 'meta-ads/report.html?')
-        .replace('href="manifest.json"', 'href="' + here + 'manifest.json"');
+        .replace('href="manifest.json"', 'href="' + manifest + '"');
       document.open();
       document.write(html);
       document.close();

@@ -28,9 +28,10 @@
 | `/brightbeed/` | 브라이트비드 공구 → **brightbeed.kr 로 넘겨 줌** (고객용 브랜드 주소가 본 주소) | `j65209/brightbeed-catalog` |
 | `/miles/` | 마일리지 항공권 **친구 전용 보기** (PIN 없음, 링크 `#k=` 글자를 서버 함수 `mile-share` 가 확인 · 끊기 = Supabase `mile_share_links.active` false) | 이 레포 `miles/index.html` — 본체를 고치면 `node scripts/build-miles.mjs <mileage/index.html>` 다시 |
 | `/famsale/` | **패밀리세일 모음** (지인 공유용, PIN 없음 · 검색 제외) — 어미새 패밀리세일 · 입장코드 · 주력 상품 정리. 명품 병행 · 리셀은 넣지 않음(사장님 12-10) | 이 레포 `famsale/index.html` — 맥미니 `~/server/famsale` 가 매일 07:30 뒤 취합(어미새 → 클로드 정리)해 이 폴더를 고쳐 push |
+| `/passfinder-fc/` | 패스파인더 FC (개인 풋살) | `j65209/passfinder-fc` (`data-app`) |
 | `/stock/` | 재고 시스템 → **brightbeed-stock.vercel.app 으로 넘겨 줌** (Next.js 앱이라 입구로 못 띄움) | `j65209/brightbeed-stock` |
 
 - 새 화면 입구 = `office/<폴더>/index.html` 복사 후 `<title>` · `data-page` 만 바꿈. 오피스 밖 사이트는 `data-app="https://j65209.github.io/<레포>/"` 추가.
 - 브라우저 저장값(잠금 · 작업 중인 내용)은 주소(출처)마다 따로다. `beaduniverse.kr` 아래끼리는 같이 쓰고, 원래 주소에서 쓰던 저장값은 그쪽에 남는다 — 새 주소에선 접속 코드를 한 번 넣는다.
 - MD팀 시트는 오피스(같은 주소)에서 MD팀을 한 번 열어 열쇠를 받아야 혼자 열린다 (원래 주소와 같음). 마일리지 · 크리스마스 여행 · 꿀꿀집은 관리자만.
-- 패스파인더 FC(풋살, 개인)는 넣지 않음.
+- 패스파인더 FC(풋살, 개인)는 처음엔 뺐다가 2026-12-17 사장님 요청으로 `/passfinder-fc/` 입구를 더함. 원래 주소도 계속 쓴다. 홈 화면 설치 정보는 `data-manifest` 로 따로 준다.
