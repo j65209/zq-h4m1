@@ -119,7 +119,7 @@ a,button{-webkit-tap-highlight-color:transparent}
 .pearl .grid{position:absolute;inset:0;width:100%;height:100%;opacity:var(--g,0);pointer-events:none}
 .pearl .grid line,.pearl .grid path{fill:none;stroke:rgb(47 84 150);stroke-width:2.2}
 .pearl .grid line{stroke-opacity:.26}
-.pearl .earth{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);opacity:var(--g,0);pointer-events:none}
+.pearl .earth{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);pointer-events:none}
 .pearl.has-earth .grid{display:none}
 .story-cards{position:relative;z-index:2;display:grid;justify-items:center;gap:68vh;
   margin-top:calc(-100vh + env(safe-area-inset-top,0px));padding-top:62vh;padding-bottom:36vh;
@@ -1250,7 +1250,7 @@ body{background:#03040a}
       const s1 = (line - c[0]) / (c[1] - c[0]);
       return s1 <= 1 ? hold(s1) : 1 + hold((line - c[1]) / (c[2] - c[1]));
     };
-    // In the last stage the pearl becomes a small earth: its tilted grid turns sideways and the beads orbit it.
+    // The pearl is a small earth in every stage; in the last one it grows and the beads orbit it.
     const meridians = Array.from(pearl.querySelectorAll('.grid path'));
     let spin = 0, orbit = 0;
     // The real earth (NASA Blue Marble, public domain) drawn on a WebGL sphere. Without WebGL the line globe stays.
@@ -1309,7 +1309,8 @@ body{background:#03040a}
           gl.uniform1f(uPx, 3 / size);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
         };
-        if (shown > 1) paintEarth();
+        paintEarth();
+        startTurning();
       };
       img.src = 'img/earth.jpg';
     };
@@ -1345,20 +1346,20 @@ body{background:#03040a}
       arcs[1].setAttribute('d', `M${r} ${yy}A${radii} 0 0 1 ${l} ${yy}`);
       arcs.forEach(a => { a.style.strokeDashoffset = (1 - v).toFixed(4); });
       pearl.style.setProperty('--g', u.toFixed(3));
-      if (u > 0) turnEarth();
+      if (u > 0 || paintEarth) turnEarth();
     };
     let queued = false, shown = -1, inView = false, turning = false, lastTurn = 0;
     const turn = now => {
-      if (!inView || reduce.matches || document.hidden || shown <= 1) { turning = false; return; }
+      if (!inView || reduce.matches || document.hidden || !(shown > 1 || paintEarth)) { turning = false; return; }
       const dt = lastTurn ? Math.min(now - lastTurn, 64) : 16;
       lastTurn = now;
       spin += dt * 0.012;                                // the earth turns once about every 30 seconds
-      orbit += dt * 0.00012 * Math.min(1, shown - 1);    // the beads circle it more slowly
+      orbit += dt * 0.00012 * Math.min(1, Math.max(0, shown - 1));    // the beads circle it more slowly
       draw(shown);
       requestAnimationFrame(turn);
     };
     const startTurning = () => {
-      if (!turning && inView && !reduce.matches && !document.hidden && shown > 1) { turning = true; lastTurn = 0; requestAnimationFrame(turn); }
+      if (!turning && inView && !reduce.matches && !document.hidden && (shown > 1 || paintEarth)) { turning = true; lastTurn = 0; requestAnimationFrame(turn); }
     };
     const update = () => {
       queued = false;
