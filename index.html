@@ -119,6 +119,8 @@ a,button{-webkit-tap-highlight-color:transparent}
 .pearl .grid{position:absolute;inset:0;width:100%;height:100%;opacity:var(--g,0);pointer-events:none}
 .pearl .grid line,.pearl .grid path{fill:none;stroke:rgb(47 84 150);stroke-width:2.2}
 .pearl .grid line{stroke-opacity:.26}
+.pearl .earth{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);opacity:var(--g,0);pointer-events:none}
+.pearl.has-earth .grid{display:none}
 .story-cards{position:relative;z-index:2;display:grid;justify-items:center;gap:68vh;
   margin-top:calc(-100vh + env(safe-area-inset-top,0px));padding-top:62vh;padding-bottom:36vh;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -1251,7 +1253,68 @@ body{background:#03040a}
     // In the last stage the pearl becomes a small earth: its tilted grid turns sideways and the beads orbit it.
     const meridians = Array.from(pearl.querySelectorAll('.grid path'));
     let spin = 0, orbit = 0;
+    // The real earth (NASA Blue Marble, public domain) drawn on a WebGL sphere. Without WebGL the line globe stays.
+    let paintEarth = null, earthAsked = false;
+    const loadEarth = () => {
+      if (earthAsked) return;
+      earthAsked = true;
+      const cv = document.createElement('canvas');
+      cv.className = 'earth';
+      const gl = cv.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: true });
+      if (!gl) return;
+      const img = new Image();
+      img.onload = () => {
+        const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, make(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 p;void main(){p=a;gl_Position=vec4(a,0.,1.);}'));
+        gl.attachShader(prog, make(gl.FRAGMENT_SHADER, `precision highp float;
+          varying vec2 p;uniform sampler2D map;uniform float lon,px;
+          void main(){
+            float r=length(p);if(r>1.){gl_FragColor=vec4(0.);return;}
+            vec3 n=vec3(p,sqrt(1.-r*r));
+            float ct=cos(.4084),st=sin(.4084),cv=cos(.3),sv=sin(.3);          // 23.4 degree axis, seen from a little above
+            vec3 q=vec3(p.x*ct-p.y*st,p.x*st+p.y*ct,n.z);
+            q=vec3(q.x,q.y*cv+q.z*sv,q.z*cv-q.y*sv);
+            vec2 uv=vec2(fract((atan(q.x,q.z)+lon)/6.2831853+.5),.5-asin(clamp(q.y,-1.,1.))/3.1415927);
+            vec3 c=pow(texture2D(map,uv).rgb,vec3(.8))*1.12;
+            float sun=dot(n,normalize(vec3(-.5,.5,.75)));
+            c*=.16+1.02*smoothstep(-.3,.85,sun);
+            float sea=smoothstep(.02,.2,c.b-c.r);
+            c+=vec3(.8,.9,1.)*sea*.2*pow(max(sun,0.),22.);
+            c+=vec3(.32,.58,1.)*pow(1.-n.z,2.6)*(.22+.75*smoothstep(-.35,.7,sun));   // air along the rim
+            float a=clamp((1.-r)/px,0.,1.);
+            gl_FragColor=vec4(min(c,1.)*a,a);
+          }`));
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const at = gl.getAttribLocation(prog, 'a');
+        gl.enableVertexAttribArray(at);
+        gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const uLon = gl.getUniformLocation(prog, 'lon'), uPx = gl.getUniformLocation(prog, 'px');
+        pearl.appendChild(cv);
+        pearl.classList.add('has-earth');
+        cv.addEventListener('webglcontextlost', () => { paintEarth = null; cv.remove(); pearl.classList.remove('has-earth'); });
+        paintEarth = () => {
+          const size = Math.round(cv.clientWidth * Math.min(window.devicePixelRatio || 1, 2));
+          if (cv.width !== size) { cv.width = cv.height = size; gl.viewport(0, 0, size, size); }
+          gl.uniform1f(uLon, ((127 - spin) % 360) * Math.PI / 180);      // Korea faces the reader first
+          gl.uniform1f(uPx, 3 / size);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        };
+        if (shown > 1) paintEarth();
+      };
+      img.src = 'img/earth.jpg';
+    };
     const turnEarth = () => {
+      if (paintEarth) { paintEarth(); return; }
       meridians.forEach((p, k) => {
         const lam = (spin + k * 30) * Math.PI / 180, c = Math.cos(lam), s = Math.sin(lam);
         if (c <= 0) { p.setAttribute('d', 'M500 20'); return; }
@@ -1307,8 +1370,8 @@ body{background:#03040a}
     window.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
     window.addEventListener('resize', update);
     if ('IntersectionObserver' in window) {
-      new IntersectionObserver(([en]) => { inView = en.isIntersecting; startTurning(); }).observe(track);
-    } else inView = true;
+      new IntersectionObserver(([en]) => { inView = en.isIntersecting; if (inView) loadEarth(); startTurning(); }).observe(track);
+    } else { inView = true; loadEarth(); }
     document.addEventListener('visibilitychange', startTurning);
     update();
   }
