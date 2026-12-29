@@ -324,6 +324,7 @@
     html.ios-solo body{padding-top:calc(env(safe-area-inset-top,0px) + 12px)}
     html.ios-solo .top{top:calc(env(safe-area-inset-top,0px) + 12px)}
   }
+  .may{font-size:12px;color:var(--t3);margin:0 0 4px} .fl.maybe .fn{color:var(--t2)} .tag.st{background:#EEF2FF;color:#3730A3} .tag.st small{font-weight:500;opacity:.75} .acn{font-size:11.5px;color:var(--t3);white-space:nowrap}
 </style>
 <script> try{if(window.parent===window&&window.CSS&&CSS.supports('-webkit-touch-callout','none'))document.documentElement.classList.add('ios-solo')}catch(e){}</script>
 </head>
@@ -359,7 +360,7 @@
     <div class="seg" id="tabSeg" role="group" aria-label="보기">
       <button type="button" data-tab="cal" aria-pressed="true">달력</button>
       <button type="button" data-tab="places" aria-pressed="false">나라별</button>
-      <button type="button" data-tab="new" aria-pressed="false">새로 열림<span class="badge" id="newBadge" hidden></span></button>
+      <span id="newBadge" hidden></span>
     </div>
   </div>
   <div class="chips" id="regionChips" role="group" aria-label="지역"></div>
@@ -425,8 +426,7 @@
 
   const VIA_ON = false;
   const KE_PAGE = 'https://www.koreanair.com/booking/book-and-manage/award-seat-availability';
-  const KE_FRESH = 3 * 86400e3;
-  const R2_GROUPS = VIA_ON ? 54 : 28;
+  const KE_FRESH = 5 * 86400e3;
 
   const RT = [2, 5];
 
@@ -435,12 +435,12 @@
     cabins: new Set((lsGet(LS.cab) || 'OA').split('').filter(c => c === 'O' || c === 'A')),
     dir: lsGet(LS.dir) === 'in' ? 'in' : 'out',
     region: REGION_NAME[lsGet(LS.region)] ? lsGet(LS.region) : 'all',
-    tab: ['cal', 'places', 'new'].includes(lsGet(LS.tab)) ? lsGet(LS.tab) : 'cal',
+    tab: ['cal', 'places'].includes(lsGet(LS.tab)) ? lsGet(LS.tab) : 'cal',
     rt: true,
     fresh: 0,
 
     sky: false,
-    src: 'ke',
+    src: 'direct',
     q: '', month: null, day: null, loading: false,
     modal: null,
   };
@@ -487,47 +487,8 @@
       S.places.get(r.p).routes.push(r);
     }
     S.seats = []; S.via = [];
-    const r2 = d.r2 && Array.isArray(d.r2.seats) ? d.r2 : null;
-    S.src = r2 ? 'r2' : 'ke';
-    if (r2) {
-
-      const keIdx = new Set((d.seats || []).map(a => a[0] + '|' + a[1] + '|' + a[2] + '|' + a[3] + '|' + a[5]));
-      const scan = d.scan || {};
-
-      const add = (a, list) => {
-        const out = !!HUBS[a[1]];
-        if (!out && !HUBS[a[2]]) return;
-        const code = out ? a[2] : a[1];
-        const r = S.routes.get(a[1] + '-' + a[2]);
-        let p = r ? r.p : code;
-        if (!S.places.has(p)) {
-          S.places.set(p, { code: p, city: (out ? a[15] : a[14]) || p, country: '', region: 'etc', zone: 'long', routes: [], sort: 1000 + S.places.size });
-        }
-        let ke = null;
-        if (a[0] === 'koreanair') {
-          const sc = scan[a[1] + '-' + a[2]], at = sc && sc.mt && sc.mt[a[3].slice(0, 7)];
-          if (at) {
-            if (keIdx.has(a[1] + '|' + a[2] + '|' + a[3] + '|' + a[4] + '|' + a[6])) ke = { st: 'open', at };
-            else if (!a[11] || Date.parse(at) > Date.parse(a[11])) ke = { st: 'closed', at };
-          }
-        }
-
-        const segs = Array.isArray(a[17]) && a[17].length > 1 ? a[17] : null;
-        list.push({ scope: a[0], o: a[1], d: a[2], date: a[3], fn: a[4], t: a[5], c: a[6], n: a[7], al: a[8], st: a[9], mi: a[10],
-          obs: a[11], first: a[12], opened: !!a[13], p, dir: out ? 'out' : 'in', hub: out ? a[1] : a[2], ke,
-          segs, dur: segs ? a[16] : null, arr: segs ? segs[segs.length - 1][4] : null });
-      };
-      for (const a of r2.seats) add(a, S.seats);
-      if (VIA_ON) for (const a of r2.via || []) add(a, S.via);
-    } else {
-      for (const a of d.seats || []) {
-        const r = S.routes.get(a[0] + '-' + a[1]);
-        if (!r) continue;
-        const out = !!HUBS[a[0]];
-        S.seats.push({ o: a[0], d: a[1], date: a[2], fn: a[3], t: a[4], c: a[5], first: a[6], opened: !!a[7], p: r.p, dir: out ? 'out' : 'in', hub: out ? a[0] : a[1] });
-      }
-    }
-    applyDirect(d.direct || []);
+    S.src = 'direct';
+    applyDirect(d);
     S.all = S.seats.concat(S.via);
     S.today = d.today; S.last = addDays(d.today, 360);
     if (!S.month || S.month < S.today.slice(0, 7) || S.month > S.last.slice(0, 7)) {
@@ -539,28 +500,52 @@
     }
   }
 
-  function applyDirect(rows) {
+  const AC_SEAT = { 'A380-800': '프레스티지 슬리퍼', 'B747-8i': '프레스티지 스위트', 'B787-9': '프레스티지 스위트', 'B787-10': '프레스티지 스위트 2.0', 'A321neo': '프레스티지 슬리퍼 2.0', 'A321-neo': '프레스티지 슬리퍼 2.0' };
+  function applyDirect(d) {
     S.direct = new Map(); S.directAt = null; S.directOld = null;
-    for (const [p, dir, date, c, at] of rows) {
+    for (const [p, dir, date, c, at] of d.direct || []) {
       if (Date.now() - Date.parse(at) > KE_FRESH) { if (!S.directOld || at > S.directOld) S.directOld = at; continue; }
       S.direct.set(p + '|' + dir + '|' + date, { p, dir, date, c, at });
       if (!S.directAt || at > S.directAt) S.directAt = at;
     }
-    const seen = new Set();
-    for (const s of S.seats) {
-      if (s.scope && s.scope !== 'koreanair') continue;
-      const k = s.p + '|' + s.dir + '|' + s.date, x = S.direct.get(k);
-      if (!x) continue;
-      s.kv = x.c.includes(s.c) ? 'ok' : 'no'; s.kvAt = x.at; s.n = 0;
-      if (s.kv === 'ok') { s.ke = null; seen.add(k + s.c); }
+    const push = (m, k, v) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
+    const seen = new Map(), acOf = new Map(), day = new Map(), stDay = new Map(), stAll = new Map();
+    for (const a of d.fl || []) {
+      if (a[6]) acOf.set(a[3], a[6]);
+      if (Date.now() - Date.parse(a[9]) <= KE_FRESH) push(seen, a[0] + '|' + a[1] + '|' + a[2], { fn: a[3], t: a[4], arrT: a[5], ac: a[6], O: a[7], A: a[8] });
     }
+    for (const a of d.seats || []) push(day, a[0] + '-' + a[1] + '|' + a[2], { fn: a[3], t: a[4], c: a[5] });
+    for (const [fn, date, st] of d.st || []) { stDay.set(fn + '|' + date, st); const m = stAll.get(fn) || {}; m[st] = (m[st] || 0) + 1; stAll.set(fn, m); }
+    const seatOf = (fn, date, ac) => {
+      if (AC_SEAT[ac]) return AC_SEAT[ac];
+      const x = stDay.get(fn + '|' + date); if (x) return x;
+      if (!ac && AC_SEAT[acOf.get(fn)]) return AC_SEAT[acOf.get(fn)];
+      const m = stAll.get(fn), k = m && Object.keys(m).sort((a, b) => m[b] - m[a]);
+      return !k ? '' : k.length === 1 || m[k[0]] >= 4 * m[k[1]] ? k[0] : k.slice(0, 2).map(v => v.replace('프레스티지 ', '')).join(' 또는 ');
+    };
+    const summer = k => k >= k.slice(0, 4) + '-03-28' && k < k.slice(0, 4) + '-10-31';
+
+    const NEAR = [7, -7, 14, -14]; for (let n = 1; n <= 60; n++) if (n !== 7 && n !== 14) NEAR.push(n, -n);
+    const fliesOn = (key, date, c) => {
+      const pick = a => { const m = new Map(); for (const x of a || []) m.set(x.fn, x); return [...m.values()]; };
+      const own = day.get(key + '|' + date), mine = pick((own || []).filter(x => x.c === c));
+      if (mine.length) return mine;
+      if (own) return pick(own);
+      for (const n of NEAR) { const k = addDays(date, n), a = summer(k) === summer(date) && day.get(key + '|' + k); if (a) return pick(a); }
+      return [];
+    };
     for (const [k, x] of S.direct) for (const c of x.c) {
       const p = S.places.get(x.p);
-      if (!p || seen.has(k + c)) continue;
-      const r = p.routes.find(r => x.dir === 'out' ? HUBS[r.o] : HUBS[r.d]);
-      if (!r) continue;
-      S.seats.push({ scope: 'koreanair', o: r.o, d: r.d, date: x.date, fn: '', t: '', c, n: 0, al: '대한항공', first: x.at, opened: false,
-        p: x.p, dir: x.dir, hub: x.dir === 'out' ? r.o : r.d, ke: null, kv: 'ok', kvAt: x.at });
+      if (!p) continue;
+      const rs = p.routes.filter(r => x.dir === 'out' ? HUBS[r.o] : HUBS[r.d]), r0 = rs[0];
+      if (!r0) continue;
+      const add = (r, f, n, may) => S.seats.push({ scope: 'koreanair', o: r.o, d: r.d, date: x.date, fn: f.fn || '', t: f.t || '', arrT: f.arrT || '', c, n, al: '대한항공',
+        ac: f.ac || acOf.get(f.fn) || '', st: c === 'O' && f.fn ? seatOf(f.fn, x.date, f.ac) : '', guess: !AC_SEAT[f.ac], may, first: x.at, opened: false, p: x.p, dir: x.dir, hub: x.dir === 'out' ? r.o : r.d, ke: null, kv: 'ok', kvAt: x.at });
+      const exact = (seen.get(k) || []).filter(f => f[c] > 0);
+      if (exact.length) { exact.forEach(f => add(rs.find(r => (day.get(r.o + '-' + r.d + '|' + x.date) || []).some(y => y.fn === f.fn)) || r0, f, f[c], false)); continue; }
+      const all = rs.flatMap(r => fliesOn(r.o + '-' + r.d, x.date, c).map(f => [r, f]));
+      if (!all.length) add(r0, {}, 0, true);
+      else all.forEach(([r, f]) => add(r, f, 0, true));
     }
   }
   const okSeat = s => s.kv === 'ok';
@@ -579,9 +564,7 @@
     opts = opts || {};
     const dir = opts.dir || S.dir;
 
-    const rt = opts.rt != null ? opts.rt : S.rt;
-    return pool().filter(s => s.dir === dir && seatOk(s) && placeOk(S.places.get(s.p), opts.ignoreRegion) &&
-      (skyOn() ? skyShow(s, rt) : !rt || rtInfo(s.p, s.date, dir).state !== 'no'));
+    return pool().filter(s => s.dir === dir && seatOk(s) && placeOk(S.places.get(s.p), opts.ignoreRegion) && sure(s.p, s.date, dir));
   }
 
   const skyOn = () => S.sky && S.src === 'r2';
@@ -676,7 +659,7 @@
       const m = String(s.arr).match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
       return m ? { t: m[2], plus: dayDiff(s.date, m[1]), est: false } : null;
     }
-    const key = s.o + s.d + s.date + s.t;
+    const key = s.o + s.d + s.date + s.t + (s.arrT || '');
     if (memoArr.has(key)) return memoArr.get(key);
     let r = null;
     try {
@@ -684,6 +667,7 @@
       if (a) {
         const w = wall(toUtc(s.date, s.t, out ? KST : a[0]) + (out ? a[1] : a[2]) * 6e4, out ? a[0] : KST);
         r = { t: pad(w[3]) + ':' + pad(w[4]), plus: dayDiff(s.date, `${w[0]}-${pad(w[1])}-${pad(w[2])}`), est: true };
+        if (s.arrT) { r.t = s.arrT; r.est = false; }
       }
     } catch (e) { r = null; }
     memoArr.set(key, r);
@@ -697,7 +681,6 @@
     const tip = `${where} 도착 ${a.t}${a.plus === 1 ? ' (다음 날)' : a.plus > 1 ? ` (${a.plus}일 뒤)` : a.plus < 0 ? ' (전날)' : ''} · 현지 시각${a.est ? ' · 보통 비행시간으로 계산한 예상' : ''}`;
     return `<span class="num ar" title="${esc(tip)}">→ ${a.t}${a.plus > 0 ? `<sup>+${a.plus}</sup>` : a.plus < 0 ? `<sup>${a.plus}</sup>` : ''}</span>`;
   }
-
   const within = (s, h) => !s.obs || Date.now() - Date.parse(s.obs) < h * 3600e3;
   const keClosed = s => !!(s.ke && s.ke.st === 'closed');
   const seatOk = s => S.cabins.has(s.c) && s.kv !== 'no' && !keClosed(s) && (!S.fresh || S.src !== 'r2' || within(s, S.fresh));
@@ -717,18 +700,9 @@
     RI = { seats: pool(), cab, data: S.data, idx, memo: new Map() };
     return RI;
   }
-
   function monthChecked(p, ym, want) {
     want = want || 'in';
-    if (S.src === 'r2') {
-      const g = (S.data.r2 && S.data.r2.groups) || {};
-      const ok = k => !!(g[k] && g[k].at);
-      return ok('koreanair|' + want + '|' + ym) && ok('skyteam|' + want + '|all') && (!skyOn() || !VIA_ON || ok('skyvia|' + want + '|' + ym));
-    }
-    const scan = (S.data && S.data.scan) || {};
-    const rs = p.routes.filter(r => (want === 'in' ? !HUBS[r.o] && HUBS[r.d] : HUBS[r.o] && !HUBS[r.d]) && r.enabled !== false && r.active !== false);
-    if (!rs.length) return true;
-    return rs.every(r => { const x = scan[r.o + '-' + r.d]; return !!(x && Array.isArray(x.ms) && x.ms.includes(ym)); });
+    return true;
   }
 
   function rtInfo(code, date, dir) {
@@ -750,7 +724,7 @@
     R.memo.set(key, r);
     return r;
   }
-  const seatTxt = n => n ? (n >= 9 ? '9석+' : n + '석') : '';
+  const seatTxt = n => n ? (n >= 9 ? '여유' : n + '석 남음') : '';
 
   const SEAT_INFO = {
 
@@ -766,7 +740,7 @@
       d: '일등석 (747-8 · 일부 777-300ER). 1-2-1 배열, 높은 칸막이 · 미닫이 문, 넓은 침대.' },
     '일등석': { img: 'https://cdn.onemileatatime.com/wp-content/uploads/2021/09/Korean-Air-First-Class-Cabin.jpg', src: 'One Mile at a Time (747-8)',
       d: '대한항공 일등석 (코스모 스위트). 완전히 눕는 넓은 독립 좌석. 747-8 · 777 은 문 달린 2.0, A380 은 문 없는 옛 코스모 스위트예요.' },
-    '프레스티지': { img: '', d: '좌석 종류가 안 적혀 있어요 — 장거리는 스위트 · 슬리퍼, 737 같은 단거리는 2-2 배열 일반 리클라이너(눕지 못함)일 수 있어요.' },
+    '프레스티지': { img: '', d: '좌석 종류를 아직 확인하지 못했어요 — 장거리는 스위트 · 슬리퍼, 737 같은 단거리는 2-2 배열 일반 리클라이너(눕지 못함)일 수 있어요.' },
   };
   const seatName = s => s.st || (s.c === 'A' ? '일등석' : '프레스티지');
   const seatShort = s => s.c === 'A' ? '일등석' : s.st ? s.st : '프레스티지';
@@ -784,7 +758,7 @@
       const img = info && info.img;
       pop.innerHTML = (img ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '') +
         `<div class="sp-b"><div class="sp-n${A ? ' A' : ''}">${esc(name)}</div>` +
-        `<div class="sp-d">${info ? esc(info.d) : '좌석 종류가 안 적혀 있어요 — 기종에 따라 스위트 · 슬리퍼 · 일반 비즈니스 중 하나예요.'}</div>` +
+        `<div class="sp-d">${info ? esc(info.d) : '좌석 종류를 아직 확인하지 못했어요 — 기종에 따라 스위트 · 슬리퍼 · 일반 비즈니스 중 하나예요.'}</div>` +
         (info && info.src ? `<div class="sp-s">사진: ${esc(info.src)}</div>` : '') + '</div>';
       pop.hidden = false;
       const r = t.getBoundingClientRect(), W = 300, H = pop.offsetHeight;
@@ -804,16 +778,16 @@
         for (const s of h.list) { const k = s.o + s.fn + '|' + s.c, x = m.get(k); if (!x || (s.n || 0) > (x.n || 0)) m.set(k, s); }
         const fl = [...m.values()]
           .sort((a, b) => (skyOn() ? (a.segs ? 1 : 0) - (b.segs ? 1 : 0) : 0) || (a.t || '').localeCompare(b.t || '') || (a.c === 'O' ? -1 : 1))
-          .map(s => `<span class="rf ${s.c === 'A' ? 'A' : 'O'}${skyOn() ? ' long' : ''}"${seatAttr(s)}>${skyOn() && isSky(s) ? esc(s.al) + ' ' : ''}<b>${esc(fnTxt(s) || '편명 미확인')}</b> ${esc(s.t || '')}${arrHtml(s)}` +
+          .map(s => `<span class="rf ${s.c === 'A' ? 'A' : 'O'}${skyOn() ? ' long' : ''}"${seatAttr(s)}>${skyOn() && isSky(s) ? esc(s.al) + ' ' : ''}<b>${esc(fnTxt(s) || '편명 자료 없음')}</b> ${esc(s.t || '')}${arrHtml(s)}` +
             `${s.n ? ` <b>${seatTxt(s.n)}</b>` : ''}${s.segs ? ' ' + esc(viaTxt(s)) : ''}${s.hub === 'GMP' ? ' 김포' : ''}</span>`).join('');
         const kinds = new Map();
         for (const s of [...m.values()].sort((a, b) => (a.c === 'A' ? -1 : 1) - (b.c === 'A' ? -1 : 1))) { const k = seatShort(s); if (!kinds.has(k)) kinds.set(k, s); }
         const kt = [...kinds].map(([k, s]) => `<span class="stx ${s.c === 'A' ? 'A' : 'O'}"${seatAttr(s)}>${esc(k)}</span>`).join(' · ');
         const ok = h.list.some(okSeat);
-        return `<div class="rr${ok ? '' : ' pre'}"><div class="dt">${esc(fmtD(h.date))}<small>${h.n}박 · ${kt} · ${ok ? '✓ 확인' : '확인 전'}</small></div><div class="rfs">${fl}</div></div>`;
+        return `<div class="rr${ok ? '' : ' pre'}"><div class="dt">${esc(fmtD(h.date))}<small>${h.n}박 · ${kt}${h.list.some(s => s.may && s.fn) ? ' · 다니는 편' : ''}</small></div><div class="rfs">${fl}</div></div>`;
       }).join('')}</div>`;
     }
-    if (r.state === 'unk') return `<div class="rt-st unk">${other} 아직 확인 전</div>`;
+    if (r.state === 'unk') return `<div class="rt-st unk">${other} 아직 안 봄</div>`;
     return `<div class="rt-st">${other} 없음</div>`;
   }
   const isNew = s => s.opened && Date.now() - Date.parse(s.first) < NEW_MS;
@@ -874,45 +848,31 @@
   const md = t => { try { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date(t)).replace(/\. ?/g, '/').replace(/\/$/, ''); } catch (e) { return ''; } };
   function statusInfo() {
     if (S.directAt) return { cls: 'ok', txt: '대한항공 확인 ' + md(S.directAt) };
-    const t = ((S.data && S.data.r2 && S.data.r2.state) || {}).last_ok_at;
-    if (!t) return { cls: '', txt: '확인 시각 모름' };
-    const age = Date.now() - Date.parse(t);
-    return { cls: age > 3 * 86400e3 ? 'bad' : age > 30 * 3600e3 ? 'warn' : 'ok', txt: rel(t) + ' 확인' };
+    return { cls: 'bad', txt: '최근 확인 자료 없음' };
   }
   function renderStatusPill() {
     const i = statusInfo();
     $('statusDot').className = 'dot ' + i.cls; $('statusTxt').textContent = i.txt;
   }
 
-  function directNotice(srcTxt) {
+  function directNotice() {
     const link = `<a href="${KE_PAGE}" target="_blank" rel="noopener noreferrer">대한항공에서 직접 보기</a>`;
-    if (!S.directAt) return `<div class="notice">지금은 대한항공에서 확인된 좌석이 없어요 — 회색은 모두 <b>확인 전</b>(${esc(srcTxt)})이에요.${S.directOld ? ` ${esc(md(S.directOld))}에 본 것은 사흘이 지나 확인 전으로 돌렸어요.` : ''} ${link}</div>`;
+    if (!S.directAt) return `<div class="notice">지금은 최근 닷새 안에 확인한 좌석이 없어요.${S.directOld ? ` 마지막 확인 ${esc(md(S.directOld))}.` : ''} ${link}</div>`;
     const by = new Map();
     for (const x of S.direct.values()) { if (x.dir !== 'out') continue; const b = by.get(x.p) || [x.date, x.date]; if (x.date < b[0]) b[0] = x.date; if (x.date > b[1]) b[1] = x.date; by.set(x.p, b); }
-    const sd = k => { const [, m, d] = k.split('-').map(Number); return m + '/' + d; };
-
-    const span = b => sd(b[0]) + '~' + sd(b[1]), cnt = {};
+    const sd = k => { const [, m, d] = k.split('-').map(Number); return m + '/' + d; }, span = b => sd(b[0]) + '~' + sd(b[1]), cnt = {};
     for (const b of by.values()) cnt[span(b)] = (cnt[span(b)] || 0) + 1;
-    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], odd = [...by].filter(([, b]) => span(b) !== top);
-    const what = by.size <= 4 ? [...by].map(([p, b]) => `${esc(cityOf(p))} ${span(b)}`).join(' · ') + ' 출발'
-      : `${cnt[top]}개 도시 ${top} 출발` + (!odd.length ? '' : odd.length <= 3 ? ` · ${odd.map(([p, b]) => `${esc(cityOf(p))} ${span(b)}`).join(' · ')}` : ` · 그 밖 ${odd.length}곳은 기간이 다름`);
-    return `<div class="notice info"><b>진한 색 = 대한항공에서 2명으로 확인된 날</b> (${esc(md(S.directAt))} 확인 · ${what} · 편명과 시각은 이전 자료) · 회색 = 확인 전 (${esc(srcTxt)}) · ${link}</div>`;
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], odd = by.size - cnt[top];
+    return `<div class="notice info"><b>2명 왕복 좌석이 있는 날만 보여요</b> · 대한항공에서 ${esc(md(S.directAt))} 확인 · 본 기간 ${top} 출발 ${cnt[top]}곳${odd ? ` (${odd}곳은 다름)` : ''} · 빈 날은 자리가 없거나 아직 안 본 날 · ${link}</div>`;
   }
-  function renderNotices() {
-    const ok = Date.parse(((S.data && S.data.r2 && S.data.r2.state) || {}).last_ok_at || '');
-    $('notices').innerHTML = S.src === 'r2' ? directNotice(ok ? md(ok) + ' 자료' : '이전 자료')
-      : '<div class="notice">지금은 좌석이 <b>있다 · 없다</b>만 보여요. 예약 전 <b>성인 2명</b>으로 다시 확인하세요.</div>';
-  }
+  function renderNotices() { $('notices').innerHTML = directNotice(); }
   function renderSummary() {
     const list = filtered();
-    const places = new Set(list.map(s => s.p));
     const cabTxt = [...S.cabins].map(c => CAB[c]).join(' · ');
     const okL = list.filter(s => sure(s.p, s.date, s.dir)), okP = new Set(okL.map(s => s.p)), okD = new Set(okL.map(s => s.date));
     $('summary').innerHTML =
       `<span class="sum-ok">확인된 왕복 <strong class="num">${okP.size}</strong>곳 · <strong class="num">${okD.size}</strong>일</span>` +
-      `<span>확인 전 ${[...places].filter(p => !okP.has(p)).length}곳</span>` +
-      `<span>${esc(S.dir === 'out' ? '한국 출발' : '한국 도착')} · ${esc(cabTxt)} ${skyOn() ? (VIA_ON ? '· 스카이팀 직항 + 경유' : '· 스카이팀 직항') : S.src === 'r2' ? '· 대한항공 + 스카이팀 직항' : '보너스 좌석'}` +
-      ' · 앞으로 361일' +
+      `<span>${esc(S.dir === 'out' ? '한국 출발' : '한국 도착')} · ${esc(cabTxt)} · 대한항공 직항` +
       '</span>';
   }
 
@@ -928,13 +888,14 @@
   function renderMonths() {
     const list = filtered(), months = monthsList();
     const per = {};
-    const any = new Set();
-    for (const s of list) { const k = s.date.slice(0, 7); any.add(k); if (sure(s.p, s.date, s.dir)) (per[k] = per[k] || new Set()).add(s.date); }
+    const mp = {}; for (const x of S.direct.values()) (mp[x.date.slice(0, 7)] = mp[x.date.slice(0, 7)] || new Set()).add(x.p);
+    const any = new Set(Object.keys(mp).filter(k => mp[k].size >= 30));
+    for (const s of list) { const k = s.date.slice(0, 7); if (sure(s.p, s.date, s.dir)) (per[k] = per[k] || new Set()).add(s.date); }
     $('monthStrip').innerHTML = months.map(k => {
       const [y, m] = k.split('-').map(Number);
       const days = new Date(y, m, 0).getDate(), n = per[k] ? per[k].size : 0;
       return `<button type="button" class="mbtn" data-month="${k}" aria-pressed="${S.month === k}"><span class="y">${y}</span><span class="m">${m}월</span>` +
-        `<span class="c num">${n ? n + '일 있음' : any.has(k) ? '확인 전' : '없음'}</span><span class="meter"><i style="width:${Math.round(n / days * 100)}%"></i></span></button>`;
+        `<span class="c num">${n ? n + '일 있음' : any.has(k) ? '없음' : '아직 안 봄'}</span><span class="meter"><i style="width:${Math.round(n / days * 100)}%"></i></span></button>`;
     }).join('');
     const sel = $('monthStrip').querySelector('[aria-pressed="true"]');
     if (sel && sel.scrollIntoView) { const st = $('monthStrip'); const l = sel.offsetLeft - st.offsetLeft; if (l < st.scrollLeft || l + sel.offsetWidth > st.scrollLeft + st.clientWidth) st.scrollLeft = l - 40; }
@@ -967,10 +928,10 @@
         const fThis = pm.get(p.code).some(s => s.c === 'A'), fPair = ri.state === 'ok' && ri.hits.some(h => h.list.some(s => s.c === 'A'));
         const [fGo, fBack] = S.dir === 'out' ? [fThis, fPair] : [fPair, fThis];
         const fb = (fGo ? '<b class="fb">가</b>' : '') + (fBack ? '<b class="fb">오</b>' : '');
-        const ok = okS.has(p.code), tip = [ok ? '대한항공에서 2명 왕복 확인' : '확인 전', q ? '돌아오는 편 아직 확인 전' : '', fGo || fBack ? '일등석 ' + [fGo ? '가는 편' : '', fBack ? '오는 편' : ''].filter(Boolean).join(' · ') : ''].filter(Boolean).join(' / ');
+        const ok = okS.has(p.code), tip = [ok ? '대한항공에서 2명 왕복 확인' : '', fGo || fBack ? '일등석 ' + [fGo ? '가는 편' : '', fBack ? '오는 편' : ''].filter(Boolean).join(' · ') : ''].filter(Boolean).join(' / ');
         return `<span class="city${ok ? ' ok' : ''}${onlyF ? ' f' : ''}${q ? ' q' : ''}"${tip ? ` title="${tip}"` : ''}>${fb}${esc(p.city)}</span>`;
       }).join('');
-      cells.push(`<button type="button" class="${cls.join(' ')}" data-day="${k}" aria-label="${esc(fmtLong(k))} ${n ? '확인 ' + n + '곳' : '확인 전'}">` +
+      cells.push(`<button type="button" class="${cls.join(' ')}" data-day="${k}" aria-label="${esc(fmtLong(k))} 2명 왕복 ${n}곳">` +
         `<div class="dn"><span>${d}</span>${anyNew ? '<span class="nw" title="새로 열림"></span>' : ''}${n ? `<span class="cnt num">✓${n}<i>곳</i></span>` : ''}</div>` +
         `<div class="cities">${chips}</div></button>`);
     }
@@ -979,20 +940,21 @@
   function flightRows(arr, showHub) {
     const byFn = new Map();
     for (const s of arr) { const k = s.o + s.fn; if (!byFn.has(k)) byFn.set(k, []); byFn.get(k).push(s); }
-    return [...byFn.values()].sort((a, b) => (a[0].segs ? 1 : 0) - (b[0].segs ? 1 : 0) || (a[0].t || '').localeCompare(b[0].t || '')).map(g => {
+    const gs = [...byFn.values()].sort((a, b) => (a[0].segs ? 1 : 0) - (b[0].segs ? 1 : 0) || (a[0].t || '').localeCompare(b[0].t || ''));
+    return gs.map(g => {
       const s = g[0];
 
       const cabs = ['O', 'A'].filter(c => g.some(x => x.c === c)).map(c => {
         const n = Math.max(0, ...g.filter(x => x.c === c).map(x => x.n || 0));
         const sx = g.find(x => x.c === c && x.st) || g.find(x => x.c === c);
         return `<span class="tag cab ${c}"${seatAttr(sx)}>${CAB[c]}${n ? ' ' + seatTxt(n) : ''}</span>`;
-      }).join('');
+      }).join('') + (() => { const o = g.find(x => x.c === 'O' && x.st), a = (g.find(x => x.ac) || {}).ac; return (o ? `<span class="tag st"${seatAttr(o)}>${esc(o.st.replace('프레스티지 ', ''))}${o.guess ? '<small> 예상</small>' : ''}</span>` : '') + (a ? `<span class="acn">${esc(a)}</span>` : ''); })();
       const hub = showHub || s.hub === 'GMP' ? `<span class="tag hub">${HUBS[s.hub]}${s.dir === 'out' ? ' 출발' : ' 도착'}</span>` : '';
       const al = s.al && s.al !== '대한항공' ? `<span class="tag hub">${esc(s.al)}</span>` : '';
       const via = s.segs ? `<span class="tag hub">${esc(viaTxt(s))}</span><span class="mi num">${esc(durTxt(s.dur))}</span>` : '';
       const kx = g.find(x => x.ke && x.ke.st === 'open' && Date.now() - Date.parse(x.ke.at) < KE_FRESH);
       const keTag = kx ? `<span class="tag ke" title="대한항공 공개 현황에서도 이 편 보너스 좌석이 열려 있어요 · ${esc(hm(kx.ke.at))}">대한항공 ✓</span>` : '';
-      return `<div class="fl"><b class="num fn">${esc(fnTxt(s) || '편명 미확인')}</b><span class="num tm">${esc(s.t || '')}</span>${arrHtml(s)}${cabs}${al}${via}${hub}${g.some(isNew) ? '<span class="tag new">새로 열림</span>' : ''}${keTag}</div>`;
+      return (s.may && g === gs[0] ? `<div class="may">${s.fn ? '2석 있음 · 편은 아직 안 봄 (다니는 편)' : '2석 있음 · 편명 자료 없음'}</div>` : '') + (s.fn ? `<div class="fl${s.may ? ' maybe' : ''}"><b class="num fn">${esc(fnTxt(s))}</b><span class="num tm">${esc(s.t || '')}</span>${arrHtml(s)}${cabs}${al}${via}${hub}${keTag}</div>` : `<div class="fl">${cabs}${hub}</div>`);
     }).join('');
   }
   function renderDay() {
@@ -1018,15 +980,15 @@
 
     const inRgn = k => ps.filter(p => !isOk(p) && p.region === k).length;
     let rgn = null;
-    el.innerHTML = `<h3>${esc(fmtLong(S.day))}</h3><div class="sub">${S.dir === 'out' ? '한국 출발' : '한국 도착'} · 확인된 왕복 ${nOk}곳 · 확인 전 ${ps.length - nOk}곳 · D-${dayDiff(S.today, S.day)}${lg}</div>` +
+    el.innerHTML = `<h3>${esc(fmtLong(S.day))}</h3><div class="sub">${S.dir === 'out' ? '한국 출발' : '한국 도착'} · 2명 왕복 ${nOk}곳 · D-${dayDiff(S.today, S.day)}${lg}</div>` +
       '<div class="tks">' + ps.map(p => {
         const arr = pm.get(p.code), cs = ['O', 'A'].filter(c => arr.some(s => s.c === c)).join('');
         const ok = isOk(p), g = ok ? 'ok' : p.region;
         const head = g === rgn ? '' : ok ? `<div class="tks-g hot sure">대한항공에서 확인됨<small>${nOk}곳 · 2명 왕복</small></div>`
-          : `<div class="tks-g">${esc(REGION_NAME[p.region] || '기타')}<small>${inRgn(p.region)}곳 · 확인 전</small></div>`;
+          : `<div class="tks-g">${esc(REGION_NAME[p.region] || '기타')}<small>${inRgn(p.region)}곳</small></div>`;
         rgn = g;
         const mine = arr.find(okSeat);
-        const badge = mine ? `<span class="tag sure" title="${esc(hm(mine.kvAt))}에 대한항공 마일리지 예매에서 성인 2명으로 확인 — 날짜 · 등급까지 확인한 것이고, 편명 · 시각은 이전 자료예요">✓ ${esc(md(mine.kvAt))} 확인</span>` : '<span class="tag pre">확인 전</span>';
+        const badge = mine ? `<span class="tag sure" title="${esc(hm(mine.kvAt))}에 대한항공 마일리지 예매에서 성인 2명으로 확인 — 편명 옆에 남은 자리가 적힌 날은 편까지 확인한 것이에요">✓ ${esc(md(mine.kvAt))} 확인</span>` : '';
         return head + `<div class="pc tk${ok ? '' : ' pre'}"><div class="tk-top ${cs}"><div class="pc-h"><b>${esc(p.city)}</b><span>${esc(p.country)}</span><br>${badge}</div><div class="fls">` +
           flightRows(arr) + '</div></div><div class="bk">' + rtLine(p.code, S.day, S.dir) + '</div></div>';
       }).join('') + '</div>';
@@ -1055,7 +1017,7 @@
       const without = ps.filter(p => !withSeats.includes(p)), okN = p => stat.get(p.code).okD.size;
       withSeats.sort((a, b) => !!okN(b) - !!okN(a) || a.sort - b.sort);
       const nSure = withSeats.filter(okN).length;
-      html.push(`<div class="rgn"><h3>${esc(rn)} <small>${nSure ? '확인 ' + nSure + '곳 · ' : ''}확인 전 ${withSeats.length - nSure}곳</small></h3>`);
+      html.push(`<div class="rgn"><h3>${esc(rn)} <small>${nSure ? '2명 왕복 ' + nSure + '곳' : ''}</small></h3>`);
       if (withSeats.length) {
         html.push('<div class="cards">' + withSeats.map(p => {
           const x = stat.get(p.code), mine = S.dir === 'out' ? x.outD : x.inD, other = S.dir === 'out' ? x.inD : x.outD;
@@ -1064,21 +1026,17 @@
             `<div class="row"><span>${S.dir === 'out' ? '가는 편' : '오는 편'}</span><b class="num">${mine.size}일</b></div>` +
             `<div class="row"><span>${S.dir === 'out' ? '오는 편' : '가는 편'}</span><b class="num">${other.size}일</b></div>` +
             `<div class="row"><span>왕복 (${RT[0]}~${RT[1]}일 뒤 귀국)</span><b class="num">${x.rtD.size}일</b></div>` +
-            `<div class="row"><span>대한항공 확인</span>${x.okD.size ? `<b class="num sum-ok">✓ ${x.okD.size}일</b>` : '<b style="color:var(--t3)">확인 전</b>'}</div>` +
             (true
-              ? `<div class="row"><span>가장 빠른 확인된 왕복</span><b>${x.nextRt ? esc(fmtD(x.nextRt)) : '—'}</b></div>`
+              ? `<div class="row"><span>가장 빠른 왕복</span><b>${x.nextRt ? esc(fmtD(x.nextRt)) : '—'}</b></div>`
               : `<div class="row"><span>가장 빠른 날</span><b>${x.next ? esc(fmtD(x.next)) : '—'}</b></div>`) +
             `<div class="spark" aria-hidden="true">${sp}</div></button>`;
         }).join('') + '</div>');
       }
       if (without.length && !skyOn()) {
-        const scan = (S.data && S.data.scan) || {};
         const names = without.map(p => {
-          if (S.src === 'r2') return esc(p.city);
           const rs = p.routes.filter(r => (S.dir === 'out') === !!HUBS[r.o]);
           const dead = rs.length && rs.every(r => !r.active);
-          const seen = rs.some(r => scan[r.o + '-' + r.d]);
-          return esc(p.city) + (dead ? ' (운항 없음)' : seen ? '' : ' (확인 전)');
+          return esc(p.city) + (dead ? ' (운항 없음)' : '');
         });
         html.push(`<div class="none-line">지금 없음 · ${names.join(', ')}</div>`);
       }
@@ -1152,7 +1110,7 @@
       const rets = [...inH.by.keys()].filter(k => k > md.pickOut).sort().slice(0, 24);
       const inWin = k => { const n = dayDiff(md.pickOut, k); return n >= RT[0] && n <= RT[1]; };
       const r = rtInfo(p.code, md.pickOut);
-      const winTxt = r.state === 'ok' ? `<b>${r.hits.length}일 있음</b>` : r.state === 'unk' ? '<b>아직 확인 전</b>' : '<b>없음</b>';
+      const winTxt = r.state === 'ok' ? `<b>${r.hits.length}일 있음</b>` : r.state === 'unk' ? '<b>아직 안 봄</b>' : '<b>없음</b>';
       pickBox = `<div class="pick-box">가는 날 <b>${esc(fmtD(md.pickOut))}</b> 고름 → ${RT[0]}~${RT[1]}일 뒤 돌아오는 편 ${winTxt} · 그 뒤 오는 편 가능한 날 ${rets.length ? '' : '<b>없음</b>'}` +
         (rets.length ? `<div class="rets">${rets.map(k => `<span${inWin(k) ? ' class="w"' : ''}>${esc(fmtD(k))} · ${dayDiff(md.pickOut, k)}박</span>`).join('')}</div>` : '') +
         ` <button class="link" type="button" data-clear-pick style="margin-left:6px">고른 날 지우기</button></div>`;
@@ -1168,11 +1126,11 @@
       `<div class="sheet-h"><div><h2>${esc(p.city)} <span style="color:var(--t3);font-weight:600;font-size:15px">${esc(p.country)} · ${esc(p.code)}</span></h2>` +
       `<div class="sub">${esc(hubsOut || '인천')} 출발</div></div>` +
       `<button class="x-btn" type="button" data-close="placeModal" aria-label="닫기">×</button></div>` +
-      `<div class="legend"><span><i style="background:var(--p)"></i>진한 색 = 대한항공 확인</span><span><i class="pre" style="background:var(--p)"></i>옅은 색 = 확인 전</span>${S.cabins.has('O') ? '<span><i style="background:var(--p)"></i>프레스티지</span>' : ''}${S.cabins.has('A') ? '<span><i style="background:var(--f)"></i>일등석</span>' : ''}${S.cabins.size > 1 ? '<span><i style="background:linear-gradient(135deg,var(--p) 50%,var(--f) 50%)"></i>둘 다</span>' : ''}<span><i style="background:#eef1f5"></i>없음</span></div>` +
+      `<div class="legend">${S.cabins.has('O') ? '<span><i style="background:var(--p)"></i>프레스티지</span>' : ''}${S.cabins.has('A') ? '<span><i style="background:var(--f)"></i>일등석</span>' : ''}${S.cabins.size > 1 ? '<span><i style="background:linear-gradient(135deg,var(--p) 50%,var(--f) 50%)"></i>둘 다</span>' : ''}<span><i style="background:#eef1f5"></i>없음</span></div>` +
       pickBox + selBox +
       `<div class="yr"><h4>가는 편 · 한국 → ${esc(p.city)} <small>${outH.n}일</small></h4>${outH.html}</div>` +
       `<div class="yr"><h4>오는 편 · ${esc(p.city)} → 한국 <small>${inH.n}일</small></h4>${inH.html}</div>` +
-      `<div style="font-size:12px;color:var(--t3)">공개 현황 기준이에요. 예약 전 대한항공 앱 · 홈페이지 마일리지 항공권 예약에서 다시 확인하세요.</div>`;
+      `<div style="font-size:12px;color:var(--t3)">대한항공에서 2명으로 확인한 날만 색이 있어요. 예약 전 대한항공 앱 · 홈페이지 마일리지 항공권 예약에서 다시 확인하세요.</div>`;
   }
 
   $('cabSeg').addEventListener('click', e => {

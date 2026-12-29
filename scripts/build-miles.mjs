@@ -55,24 +55,7 @@ sub('      S.status = st;\n', '', 'load status');
 sub('      console.warn(e);\n', '      if (e.link) { lockOut(); return; }\n      console.warn(e);\n', 'load link');
 sub("LS = { cab: 'ml_cabins_v2', dir: 'ml_dir_v1', region: 'ml_region_v1', tab: 'ml_tab_v1', rt: 'ml_rt_v1', fresh: 'ml_fresh_v1' }", "LS = { cab: 'mlf_cabins', dir: 'mlf_dir', region: 'mlf_region', tab: 'mlf_tab', rt: 'mlf_rt', fresh: 'mlf_fresh' }", 'LS');
 
-sub(/로마일 자료에 좌석 종류가 안 적혀/g, '좌석 종류가 안 적혀', '좌석 종류');
-
-// 상태 알약: 마지막으로 새로 읽은 때만
-between('  function r2Info()', '  function renderStatusPill()', `  const md = t => { try { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date(t)).replace(/\\. ?/g, '/').replace(/\\/$/, ''); } catch (e) { return ''; } };
-  function statusInfo() {
-    if (S.directAt) return { cls: 'ok', txt: '대한항공 확인 ' + md(S.directAt) };
-    const t = ((S.data && S.data.r2 && S.data.r2.state) || {}).last_ok_at;
-    if (!t) return { cls: '', txt: '확인 시각 모름' };
-    const age = Date.now() - Date.parse(t);
-    return { cls: age > 3 * 86400e3 ? 'bad' : age > 30 * 3600e3 ? 'warn' : 'ok', txt: rel(t) + ' 확인' };
-  }
-`, 'statusInfo');
-between('  function renderNotices()', '  function renderSummary()', `  function renderNotices() {
-    const ok = Date.parse(((S.data && S.data.r2 && S.data.r2.state) || {}).last_ok_at || '');
-    $('notices').innerHTML = S.src === 'r2' ? directNotice(ok ? md(ok) + ' 자료' : '이전 자료')
-      : '<div class="notice">지금은 좌석이 <b>있다 · 없다</b>만 보여요. 예약 전 <b>성인 2명</b>으로 다시 확인하세요.</div>';
-  }
-`, 'notices');
+// 상태 창 · 수집기 승인
 between('  /* ── 수집 상태 · 수집기 승인', '  /* ── 이벤트', '', 'status modal');
 sub(/    if \(e\.target\.closest\('\[data-open-status\]'\)\)[^\n]*\n[^\n]*data-approve[^\n]*\n[^\n]*data-revoke[^\n]*\n/, '', 'status clicks');
 sub("if (!$('statusModal').hidden) closeModal('statusModal'); else if (!$('placeModal').hidden)", "if (!$('placeModal').hidden)", 'esc');
