@@ -32,7 +32,7 @@ sub(/<div class="modal" id="statusModal"[^\n]*\n/, '', 'statusModal');
 between('<div id="lock"', '<div class="toast"', '<div id="lock" class="lock" hidden>\n  <h2>열 수 없는 링크예요</h2>\n  <p>받은 링크를 처음부터 끝까지 그대로 열었는지 확인해 주세요. 그래도 안 열리면 링크가 꺼진 거예요.</p>\n</div>\n', 'lock');
 
 // 자료: 저장소 열쇠 대신 링크 글자로 서버 함수만
-between("  const SB_URL =", '  const $ = id', "  const API = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/mile-share';\n", 'SB');
+between("  const SB_URL =", '  const $ = id', "  const API = 'https://db.beaduniverse.kr/functions/v1/mile-share';\n", 'SB');
 between("  const me = (lsGet(", '  /* ── 기준값', `  const KEY = new URLSearchParams(location.hash.slice(1)).get('k') || lsGet('mlf_key') || '';
   function lockOut() { S.data = null; $('app').hidden = true; $('lock').hidden = false; try { localStorage.removeItem('mlf_key'); } catch (e) { /* noop */ } }
   if (!KEY) { $('lock').hidden = false; return; }
@@ -58,7 +58,9 @@ sub("LS = { cab: 'ml_cabins_v2', dir: 'ml_dir_v1', region: 'ml_region_v1', tab: 
 sub(/로마일 자료에 좌석 종류가 안 적혀/g, '좌석 종류가 안 적혀', '좌석 종류');
 
 // 상태 알약: 마지막으로 새로 읽은 때만
-between('  function r2Info()', '  function renderStatusPill()', `  function statusInfo() {
+between('  function r2Info()', '  function renderStatusPill()', `  const md = t => { try { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date(t)).replace(/\\. ?/g, '/').replace(/\\/$/, ''); } catch (e) { return ''; } };
+  function statusInfo() {
+    if (S.directAt) return { cls: 'ok', txt: '대한항공 확인 ' + md(S.directAt) };
     const t = ((S.data && S.data.r2 && S.data.r2.state) || {}).last_ok_at;
     if (!t) return { cls: '', txt: '확인 시각 모름' };
     const age = Date.now() - Date.parse(t);
@@ -67,12 +69,8 @@ between('  function r2Info()', '  function renderStatusPill()', `  function stat
 `, 'statusInfo');
 between('  function renderNotices()', '  function renderSummary()', `  function renderNotices() {
     const ok = Date.parse(((S.data && S.data.r2 && S.data.r2.state) || {}).last_ok_at || '');
-    if (S.src === 'r2' && ok && Date.now() - ok > 3 * 86400e3) {
-      const d = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' }).format(new Date(ok));
-      $('notices').innerHTML = '<div class="notice"><b>' + d + '</b> 자료예요 — 그 뒤로 닫힌 좌석이 섞여 있을 수 있어요. 예약 전에 <a href="' + KE_PAGE + '" target="_blank" rel="noopener noreferrer">대한항공 보너스 좌석 보기</a>에서 확인하세요.</div>';
-      return;
-    }
-    $('notices').innerHTML = S.src === 'r2' ? '' : '<div class="notice">지금은 좌석이 <b>있다 · 없다</b>만 보여요. 예약 전 <b>성인 2명</b>으로 다시 확인하세요.</div>';
+    $('notices').innerHTML = S.src === 'r2' ? directNotice(ok ? md(ok) + ' 자료' : '이전 자료')
+      : '<div class="notice">지금은 좌석이 <b>있다 · 없다</b>만 보여요. 예약 전 <b>성인 2명</b>으로 다시 확인하세요.</div>';
   }
 `, 'notices');
 between('  /* ── 수집 상태 · 수집기 승인', '  /* ── 이벤트', '', 'status modal');
