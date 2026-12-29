@@ -532,8 +532,10 @@
     S.today = d.today; S.last = addDays(d.today, 360);
     if (!S.month || S.month < S.today.slice(0, 7) || S.month > S.last.slice(0, 7)) {
       S.month = S.today.slice(0, 7);
-      const k = filtered().filter(s => sure(s.p, s.date, s.dir)).map(s => s.date).sort()[0];
-      if (k) S.month = k.slice(0, 7);
+      const n = {};
+      for (const s of filtered()) if (sure(s.p, s.date, s.dir)) { const m = s.date.slice(0, 7); (n[m] = n[m] || new Set()).add(s.p + s.date); }
+      const k = Object.keys(n).sort((a, b) => n[b].size - n[a].size || (a < b ? -1 : 1))[0];
+      if (k) S.month = k;
     }
   }
 
@@ -888,7 +890,12 @@
     const by = new Map();
     for (const x of S.direct.values()) { if (x.dir !== 'out') continue; const b = by.get(x.p) || [x.date, x.date]; if (x.date < b[0]) b[0] = x.date; if (x.date > b[1]) b[1] = x.date; by.set(x.p, b); }
     const sd = k => { const [, m, d] = k.split('-').map(Number); return m + '/' + d; };
-    const what = [...by].map(([p, b]) => `${esc(cityOf(p))} ${sd(b[0])}~${sd(b[1])}`).join(' · ');
+
+    const span = b => sd(b[0]) + '~' + sd(b[1]), cnt = {};
+    for (const b of by.values()) cnt[span(b)] = (cnt[span(b)] || 0) + 1;
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], odd = [...by].filter(([, b]) => span(b) !== top);
+    const what = by.size <= 4 ? [...by].map(([p, b]) => `${esc(cityOf(p))} ${span(b)}`).join(' · ')
+      : `${by.size}개 도시 ${top}` + (odd.length && odd.length <= 3 ? ` · ${odd.map(([p, b]) => `${esc(cityOf(p))} ${span(b)}`).join(' · ')}` : '');
     return `<div class="notice info"><b>진한 색 = 대한항공에서 2명으로 확인된 날</b> (${esc(md(S.directAt))} 확인 · ${what} 출발 · 편명과 시각은 이전 자료) · 회색 = 확인 전 (${esc(srcTxt)}) · ${link}</div>`;
   }
   function renderNotices() {
