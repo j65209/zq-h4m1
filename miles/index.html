@@ -6,17 +6,6 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="robots" content="noindex,nofollow">
 <title>마일리지 항공권</title>
-<meta name="description" content="마일리지 항공권 — 주식회사 비드유니버스">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Bead Universe">
-<meta property="og:title" content="마일리지 항공권">
-<meta property="og:description" content="마일리지 항공권 — 주식회사 비드유니버스">
-<meta property="og:url" content="https://beaduniverse.kr/miles/">
-<meta property="og:image" content="https://beaduniverse.kr/og-symbol.png?v=1">
-<meta property="og:image:width" content="800">
-<meta property="og:image:height" content="800">
-<meta property="og:locale" content="ko_KR">
-<meta name="twitter:card" content="summary">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
@@ -113,6 +102,8 @@
   .day .cities { display: flex; flex-wrap: wrap; gap: 2px; min-width: 0 }   
   .day .city { font-size: 11px; line-height: 15px; border-radius: 4px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; background: var(--p-bg); color: var(--p) }
   .day .city.f { background: var(--f-bg); color: var(--f) }
+  
+  .day .city .fb { display: inline-block; font-size: 9.5px; font-weight: 800; line-height: 12px; padding: 0 3px; margin-right: 2px; border-radius: 3px; background: var(--f); color: #fff; vertical-align: 1px }
   .day .more { font-size: 10.5px; color: var(--t3) }
   .day.has { cursor: pointer }
   .day.has:hover { border-color: var(--p-mid) }
@@ -121,12 +112,13 @@
   .day .nw { width: 7px; height: 7px; border-radius: 50%; background: var(--new); flex: none }
 
   .side { padding: 14px; min-width: 0 }
-  .side-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px }
-  .side-h .tk-nav { display: flex; gap: 6px; flex: none }
   .side h3 { margin: 0 0 2px; font-size: 16px; letter-spacing: -.3px }
   
-  .tks { display: flex; gap: 10px; align-items: flex-start; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; overscroll-behavior-x: contain; scroll-padding: 0 2px; padding: 2px 2px 8px; margin: 0 -2px }
-  .tks .tk { flex: 0 0 310px; margin-bottom: 0; scroll-snap-align: start }
+  .tks { display: grid; gap: 6px }
+  .tks-g { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 0; font-size: 13px; font-weight: 800; color: var(--t2) }
+  .tks-g:first-child { margin-top: 0 }
+  .tks-g small { font-size: 12px; font-weight: 600; color: var(--t3) }
+  .tks-g.hot { font-size: 15px; color: var(--text) }
   .side .sub { color: var(--t3); font-size: 12.5px; margin-bottom: 10px }
   .empty-msg { color: var(--t3); font-size: 13px; padding: 18px 4px; text-align: center }
 
@@ -203,34 +195,46 @@
   .tag.ke { background: #eef1f5; color: var(--t2) }
 
   
-  .tk { position: relative; border: 1px solid var(--line2); border-radius: 12px; padding: 0 14px 12px 19px; margin-bottom: 10px; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .07) }
+  .tk { display: grid; grid-template-columns: minmax(380px, 34%) minmax(0, 1fr); margin-bottom: 0; padding: 0; border: 1px solid var(--line2); border-radius: 9px; background: #fff; overflow: hidden }
   
-  .tk-top { margin: 0 -14px 0 -19px; padding: 12px 14px 12px 19px; border-radius: 11px 11px 0 0; background: linear-gradient(var(--p), var(--p)) left / 6px 100% no-repeat }
-  .tk-top.A { background: linear-gradient(var(--f), var(--f)) left / 6px 100% no-repeat }
-  .tk-top.OA { background: linear-gradient(var(--p) 50%, var(--f) 50%) left / 6px 100% no-repeat }
-  .tk .pc-h b { font-size: 17px; font-weight: 800; letter-spacing: -.4px }
-  .tk .fl { margin-top: 7px; gap: 6px 7px }
-  .tk .fl .fn, .tk .fl .tm { font-size: 15.5px; font-weight: 800; letter-spacing: -.2px }
+  .tk-top { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 12px 7px 16px; background: linear-gradient(var(--p), var(--p)) left / 5px 100% no-repeat }
+  .tk-top.A { background: linear-gradient(var(--f), var(--f)) left / 5px 100% no-repeat }
+  .tk-top.OA { background: linear-gradient(var(--p) 50%, var(--f) 50%) left / 5px 100% no-repeat }
+  .tk .pc-h { display: block }
+  .tk .pc-h b { display: block; font-size: 15px; font-weight: 800; letter-spacing: -.4px; line-height: 1.25 }
+  .tk .pc-h span { font-size: 11.5px }
+  .tk .fls { display: grid; gap: 4px }
+  .tk .fl { margin-top: 0; gap: 3px 6px }
+  .tk .fl .fn, .tk .fl .tm { font-size: 14px; font-weight: 800; letter-spacing: -.2px }
   .tk .fl .tm { font-weight: 700 }
   
   .ar { color: var(--t2); font-weight: 600; white-space: nowrap }
   .ar sup { font-size: .68em; font-weight: 800; margin-left: 1px; color: var(--warn) }
-  .tk .fl .ar { font-size: 14px; font-weight: 700; margin-left: -2px }
+  .tk .fl .ar { font-size: 13px; font-weight: 700; margin-left: -2px }
   .rf .ar { color: inherit; opacity: .8; margin-left: 3px }
   .rf .ar sup { color: inherit }
   .tag.cab { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--p); color: #fff }
   .tag.cab.A { background: var(--f) }
   
-  .tk .cut { position: relative; border-top: 2px dashed var(--line2); margin: 0 -14px 10px -19px }
-  .tk .cut::before, .tk .cut::after { content: ''; position: absolute; top: -9px; width: 9px; height: 16px; background: var(--panel); border: 1px solid var(--line2) }
-  .tk .cut::before { left: -1px; border-left: 0; border-radius: 0 9px 9px 0 }
-  .tk .cut::after { right: -1px; border-right: 0; border-radius: 9px 0 0 9px }
-  .tk .rt { display: grid; gap: 7px }
-  .tk .rr { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 8px; align-items: start }
-  .tk .rr .dt { font-weight: 800; font-size: 14px; line-height: 1.25; white-space: nowrap; padding-top: 2px }
-  .tk .rr .dt small { display: block; font-size: 12px; font-weight: 700; color: var(--t2) }
+  .tk .bk { display: flex; align-items: center; padding: 7px 12px; border-left: 2px dashed var(--line2) }
+  .tk .rt { display: flex; flex-wrap: wrap; gap: 5px 18px }
+  .tk .rr { display: flex; flex-wrap: wrap; gap: 3px 7px; align-items: center }
+  .tk .rr .dt { font-weight: 800; font-size: 13px; white-space: nowrap }
+  .tk .rr .dt small { font-size: 12px; font-weight: 700; color: var(--t2); margin-left: 4px }
+  
+  .stx { font-weight: 800; color: var(--p); cursor: help }
+  .stx.A { color: var(--f) }
+  
+  [data-seat] { cursor: help }
+  .seat-pop { position: fixed; z-index: 60; width: 300px; background: #fff; border: 1px solid var(--line, #e3e7ee); border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 23, 42, .18); overflow: hidden; pointer-events: none }
+  .seat-pop img { display: block; width: 100%; height: 180px; object-fit: cover; background: #eef1f5 }
+  .seat-pop .sp-b { padding: 10px 12px 12px }
+  .seat-pop .sp-n { font-weight: 800; font-size: 14px; color: var(--p) }
+  .seat-pop .sp-n.A { color: var(--f) }
+  .seat-pop .sp-d { margin-top: 4px; font-size: 12.5px; line-height: 1.5; color: var(--t2) }
+  .seat-pop .sp-s { margin-top: 6px; font-size: 11px; color: var(--t3, #98a2b3) }
   .tk .rfs { display: flex; flex-wrap: wrap; gap: 5px }
-  .rf { display: inline-block; border: 1px solid var(--p-mid); background: var(--p-bg); color: var(--p); border-radius: 7px; padding: 3px 8px; font-size: 12.5px; font-weight: 600; white-space: nowrap; line-height: 1.35 }
+  .rf { display: inline-block; border: 1px solid var(--p-mid); background: var(--p-bg); color: var(--p); border-radius: 6px; padding: 1px 7px; font-size: 12.5px; font-weight: 600; white-space: nowrap; line-height: 1.35 }
   .rf b { font-weight: 800 }
   .rf.A { border-color: var(--f-mid); background: var(--f-bg); color: var(--f) }
   .rf.long { white-space: normal }   
@@ -262,6 +266,8 @@
   .loading { padding: 50px 0; text-align: center; color: var(--t3) }
 
   @media (max-width: 920px) {
+    .tk { grid-template-columns: minmax(0, 1fr) }
+    .tk .bk { border-left: 0; border-top: 2px dashed var(--line2); padding: 6px 12px 7px 16px }
   }
   @media (max-width: 640px) {
     .top { padding: 8px 12px; gap: 6px }
@@ -269,7 +275,10 @@
     .wrap { padding: 10px 6px 40px }
     .cal { padding: 5px }
     .side { padding: 10px }
-    .tks .tk { flex-basis: calc(100% - 34px) }   
+    .tk-top { grid-template-columns: 78px minmax(0, 1fr); gap: 8px; padding-right: 8px }
+    .tk .bk { padding-right: 8px }
+    .tk .rr { gap: 3px 4px }
+    .tk .rf { font-size: 11px; padding: 1px 4px; letter-spacing: -.2px }
     .day { min-height: 54px; padding: 3px; border-radius: 7px }
     .day .cities { gap: 1px }
     .day .city { font-size: 9.5px; line-height: 13px; padding: 0 2px; border-radius: 3px; text-overflow: clip; width: 100% }
@@ -392,11 +401,13 @@
   const REGION_NAME = Object.fromEntries(REGIONS);
   const REGION_RANK = Object.fromEntries(REGIONS.map(([k], i) => [k, i]));
   const regionCmp = (a, b) => (REGION_RANK[a.region] ?? 99) - (REGION_RANK[b.region] ?? 99);
+  const isTop = p => p.region === 'eu' || p.region === 'am';
   const CAB = { O: '프레스티지', A: '일등석' };
   const LS = { cab: 'mlf_cabins', dir: 'mlf_dir', region: 'mlf_region', tab: 'mlf_tab', rt: 'mlf_rt', fresh: 'mlf_fresh' };
   const NEW_MS = 72 * 3600e3;
 
   const VIA_ON = false;
+  const KE_PAGE = 'https://www.koreanair.com/booking/book-and-manage/award-seat-availability';
   const R2_GROUPS = VIA_ON ? 54 : 28;
 
   const RT = [2, 5];
@@ -685,6 +696,49 @@
   }
   const seatTxt = n => n ? (n >= 9 ? '9석+' : n + '석') : '';
 
+  const SEAT_INFO = {
+
+    '프레스티지 슬리퍼': { img: 'https://runway-media-production.global.ssl.fastly.net/us/originals/2012/11/KAL-seat.jpg', src: 'The Points Guy (A380)',
+      d: 'A380 2층 · 옛 777 · A330 비즈니스. 2-2-2 배열, 문 없음, 거의 180° 눕는 침대형. 창가석은 옆 사람을 넘어 통로로 나가요.' },
+    '프레스티지 슬리퍼 2.0': { img: 'https://www.executivetraveller.com/photos/view/size:1500,844/642be80536f44e57b9615aafdd799465-korean-air-a321neo-business-class-review-12.jpg', src: 'Executive Traveller (A321neo)',
+      d: '새 단거리 비즈니스 (A321neo 등). 2-2 배열, 문 없음, 완전히 눕힘. 짙은 회색 톤.' },
+    '프레스티지 스위트': { img: 'https://cdn.onemileatatime.com/wp-content/uploads/2018/01/Korean-Air-Business-Class.jpg', src: 'One Mile at a Time (777)',
+      d: '777-300ER · 787-9 · 747-8 비즈니스. 2-2-2 엇갈림 배열이지만 모든 좌석이 통로로 바로 나가요. 문 없음, 180° 완전히 눕힘.' },
+    '프레스티지 스위트 2.0': { img: 'https://cdn.onemileatatime.com/wp-content/uploads/2024/10/Korean-Air-Business-Class-787-10.jpeg', src: 'One Mile at a Time (787-10)',
+      d: '787-10 · 새로 바꾼 777-300ER 비즈니스 (가장 새 좌석). 1-2-1 배열, 미닫이 문 달린 독립 스위트, 완전히 눕힘.' },
+    '코스모 스위트 2.0': { img: 'https://travelsort.com/wp-content/uploads/2019/03/Korean-747-8-First-Class-Review-Kosmo-Suite-2.jpg', src: 'Travelsort (747-8)',
+      d: '일등석 (747-8 · 일부 777-300ER). 1-2-1 배열, 높은 칸막이 · 미닫이 문, 넓은 침대.' },
+    '일등석': { img: 'https://cdn.onemileatatime.com/wp-content/uploads/2021/09/Korean-Air-First-Class-Cabin.jpg', src: 'One Mile at a Time (747-8)',
+      d: '대한항공 일등석 (코스모 스위트). 완전히 눕는 넓은 독립 좌석. 747-8 · 777 은 문 달린 2.0, A380 은 문 없는 옛 코스모 스위트예요.' },
+    '프레스티지': { img: '', d: '좌석 종류가 안 적혀 있어요 — 장거리는 스위트 · 슬리퍼, 737 같은 단거리는 2-2 배열 일반 리클라이너(눕지 못함)일 수 있어요.' },
+  };
+  const seatName = s => s.st || (s.c === 'A' ? '일등석' : '프레스티지');
+  const seatShort = s => s.c === 'A' ? '일등석' : s.st ? s.st : '프레스티지';
+  const seatAttr = s => ` data-seat="${esc(seatName(s))}" data-cab="${s.c === 'A' ? 'A' : 'O'}"`;
+  (function seatHover() {
+    let pop = null, cur = null;
+    const hide = () => { if (pop) pop.hidden = true; cur = null; };
+    document.addEventListener('mouseover', e => {
+      const t = e.target.closest && e.target.closest('[data-seat]');
+      if (!t) { if (cur) hide(); return; }
+      if (t === cur) return;
+      cur = t;
+      const name = t.dataset.seat, A = t.dataset.cab === 'A', info = SEAT_INFO[name] || null;
+      if (!pop) { pop = document.createElement('div'); pop.className = 'seat-pop'; document.body.appendChild(pop); }
+      const img = info && info.img;
+      pop.innerHTML = (img ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '') +
+        `<div class="sp-b"><div class="sp-n${A ? ' A' : ''}">${esc(name)}</div>` +
+        `<div class="sp-d">${info ? esc(info.d) : '좌석 종류가 안 적혀 있어요 — 기종에 따라 스위트 · 슬리퍼 · 일반 비즈니스 중 하나예요.'}</div>` +
+        (info && info.src ? `<div class="sp-s">사진: ${esc(info.src)}</div>` : '') + '</div>';
+      pop.hidden = false;
+      const r = t.getBoundingClientRect(), W = 300, H = pop.offsetHeight;
+      let x = Math.min(Math.max(8, r.left), innerWidth - W - 8), y = r.bottom + 8;
+      if (y + H > innerHeight - 8) y = Math.max(8, r.top - H - 8);
+      pop.style.left = x + 'px'; pop.style.top = y + 'px';
+    });
+    addEventListener('scroll', hide, true);
+  })();
+
   function rtLine(code, date, dir) {
     dir = dir || 'out';
     const r = rtInfo(code, date, dir), other = dir === 'out' ? '오는 편' : '가는 편';
@@ -694,9 +748,12 @@
         for (const s of h.list) { const k = s.o + s.fn + '|' + s.c, x = m.get(k); if (!x || (s.n || 0) > (x.n || 0)) m.set(k, s); }
         const fl = [...m.values()]
           .sort((a, b) => (skyOn() ? (a.segs ? 1 : 0) - (b.segs ? 1 : 0) : 0) || (a.t || '').localeCompare(b.t || '') || (a.c === 'O' ? -1 : 1))
-          .map(s => `<span class="rf ${s.c === 'A' ? 'A' : 'O'}${skyOn() ? ' long' : ''}">${skyOn() && isSky(s) ? esc(s.al) + ' ' : ''}<b>${esc(fnTxt(s))}</b> ${esc(s.t || '')}${arrHtml(s)}` +
+          .map(s => `<span class="rf ${s.c === 'A' ? 'A' : 'O'}${skyOn() ? ' long' : ''}"${seatAttr(s)}>${skyOn() && isSky(s) ? esc(s.al) + ' ' : ''}<b>${esc(fnTxt(s))}</b> ${esc(s.t || '')}${arrHtml(s)}` +
             `${s.n ? ` <b>${seatTxt(s.n)}</b>` : ''}${s.segs ? ' ' + esc(viaTxt(s)) : ''}${s.hub === 'GMP' ? ' 김포' : ''}</span>`).join('');
-        return `<div class="rr"><div class="dt">${esc(fmtD(h.date))}<small>${h.n}박</small></div><div class="rfs">${fl}</div></div>`;
+        const kinds = new Map();
+        for (const s of [...m.values()].sort((a, b) => (a.c === 'A' ? -1 : 1) - (b.c === 'A' ? -1 : 1))) { const k = seatShort(s); if (!kinds.has(k)) kinds.set(k, s); }
+        const kt = [...kinds].map(([k, s]) => `<span class="stx ${s.c === 'A' ? 'A' : 'O'}"${seatAttr(s)}>${esc(k)}</span>`).join(' · ');
+        return `<div class="rr"><div class="dt">${esc(fmtD(h.date))}<small>${h.n}박 · ${kt}</small></div><div class="rfs">${fl}</div></div>`;
       }).join('')}</div>`;
     }
     if (r.state === 'unk') return `<div class="rt-st unk">${other} 아직 확인 전</div>`;
@@ -758,16 +815,22 @@
   }
 
   function statusInfo() {
-    const t = ((S.data && S.data.r2 && S.data.r2.state) || {}).last_run_at;
+    const t = ((S.data && S.data.r2 && S.data.r2.state) || {}).last_ok_at;
     if (!t) return { cls: '', txt: '확인 시각 모름' };
     const age = Date.now() - Date.parse(t);
-    return { cls: age > 3 * 3600e3 ? 'bad' : age > 50 * 6e4 ? 'warn' : 'ok', txt: rel(t) + ' 확인' };
+    return { cls: age > 3 * 86400e3 ? 'bad' : age > 30 * 3600e3 ? 'warn' : 'ok', txt: rel(t) + ' 확인' };
   }
   function renderStatusPill() {
     const i = statusInfo();
     $('statusDot').className = 'dot ' + i.cls; $('statusTxt').textContent = i.txt;
   }
   function renderNotices() {
+    const ok = Date.parse(((S.data && S.data.r2 && S.data.r2.state) || {}).last_ok_at || '');
+    if (S.src === 'r2' && ok && Date.now() - ok > 3 * 86400e3) {
+      const d = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' }).format(new Date(ok));
+      $('notices').innerHTML = '<div class="notice"><b>' + d + '</b> 자료예요 — 그 뒤로 닫힌 좌석이 섞여 있을 수 있어요. 예약 전에 <a href="' + KE_PAGE + '" target="_blank" rel="noopener noreferrer">대한항공 보너스 좌석 보기</a>에서 확인하세요.</div>';
+      return;
+    }
     $('notices').innerHTML = S.src === 'r2' ? '' : '<div class="notice">지금은 좌석이 <b>있다 · 없다</b>만 보여요. 예약 전 <b>성인 2명</b>으로 다시 확인하세요.</div>';
   }
   function renderSummary() {
@@ -827,8 +890,13 @@
       const anyNew = [...pm.values()].some(a => a.some(isNew));
       const chips = ps.map(p => {
         const onlyF = pm.get(p.code).every(s => s.c === 'A');
-        const q = rtInfo(p.code, k, S.dir).state === 'unk';
-        return `<span class="city${onlyF ? ' f' : ''}${q ? ' q' : ''}"${q ? ' title="돌아오는 편 아직 확인 전"' : ''}>${esc(p.city)}</span>`;
+        const ri = rtInfo(p.code, k, S.dir), q = ri.state === 'unk';
+
+        const fThis = pm.get(p.code).some(s => s.c === 'A'), fPair = ri.state === 'ok' && ri.hits.some(h => h.list.some(s => s.c === 'A'));
+        const [fGo, fBack] = S.dir === 'out' ? [fThis, fPair] : [fPair, fThis];
+        const fb = (fGo ? '<b class="fb">가</b>' : '') + (fBack ? '<b class="fb">오</b>' : '');
+        const tip = [q ? '돌아오는 편 아직 확인 전' : '', fGo || fBack ? '일등석 ' + [fGo ? '가는 편' : '', fBack ? '오는 편' : ''].filter(Boolean).join(' · ') : ''].filter(Boolean).join(' / ');
+        return `<span class="city${onlyF ? ' f' : ''}${q ? ' q' : ''}"${tip ? ` title="${tip}"` : ''}>${fb}${esc(p.city)}</span>`;
       }).join('');
       cells.push(`<button type="button" class="${cls.join(' ')}" data-day="${k}" aria-label="${esc(fmtLong(k))} ${n}곳">` +
         `<div class="dn"><span>${d}</span>${anyNew ? '<span class="nw" title="새로 열림"></span>' : ''}<span class="cnt num">${n}<i>곳</i></span></div>` +
@@ -844,7 +912,8 @@
 
       const cabs = ['O', 'A'].filter(c => g.some(x => x.c === c)).map(c => {
         const n = Math.max(0, ...g.filter(x => x.c === c).map(x => x.n || 0));
-        return `<span class="tag cab ${c}">${CAB[c]}${n ? ' ' + seatTxt(n) : ''}</span>`;
+        const sx = g.find(x => x.c === c && x.st) || g.find(x => x.c === c);
+        return `<span class="tag cab ${c}"${seatAttr(sx)}>${CAB[c]}${n ? ' ' + seatTxt(n) : ''}</span>`;
       }).join('');
       const hub = showHub || s.hub === 'GMP' ? `<span class="tag hub">${HUBS[s.hub]}${s.dir === 'out' ? ' 출발' : ' 도착'}</span>` : '';
       const al = s.al && s.al !== '대한항공' ? `<span class="tag hub">${esc(s.al)}</span>` : '';
@@ -853,10 +922,6 @@
       const keTag = kx ? `<span class="tag ke" title="대한항공 공개 현황에서도 이 편 보너스 좌석이 열려 있어요 · ${esc(hm(kx.ke.at))}">대한항공 ✓</span>` : '';
       return `<div class="fl"><b class="num fn">${esc(fnTxt(s))}</b><span class="num tm">${esc(s.t || '')}</span>${arrHtml(s)}${cabs}${al}${via}${hub}${g.some(isNew) ? '<span class="tag new">새로 열림</span>' : ''}${keTag}</div>`;
     }).join('');
-  }
-  function tksNav() {
-    const row = document.querySelector('#dayPanel .tks'), nav = document.querySelector('#dayPanel .tk-nav');
-    if (row && nav) nav.hidden = row.scrollWidth <= row.clientWidth + 4;
   }
   function renderDay() {
     const el = $('dayPanel');
@@ -878,15 +943,16 @@
     const nOk = ps.filter(p => rtInfo(p.code, S.day, S.dir).state === 'ok').length;
     const lg = S.cabins.size > 1 ? '<span class="lg"><span><i></i>프레스티지</span><span><i class="A"></i>일등석</span></span>' : '';
 
-    const chev = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
-    el.innerHTML = `<div class="side-h"><div><h3>${esc(fmtLong(S.day))}</h3><div class="sub">${S.dir === 'out' ? '한국 출발' : '한국 도착'} · ${ps.length}곳 · 왕복 ${nOk}곳 · D-${dayDiff(S.today, S.day)}${lg}</div></div>` +
-      `<div class="tk-nav" hidden><button class="icon-btn" type="button" data-tks="-1" aria-label="앞 티켓">${chev('M15 18l-6-6 6-6')}</button><button class="icon-btn" type="button" data-tks="1" aria-label="다음 티켓">${chev('M9 18l6-6-6-6')}</button></div></div>` +
+    const inRgn = k => ps.filter(p => p.region === k).length;
+    let rgn = null;
+    el.innerHTML = `<h3>${esc(fmtLong(S.day))}</h3><div class="sub">${S.dir === 'out' ? '한국 출발' : '한국 도착'} · ${ps.length}곳 · 왕복 ${nOk}곳 · D-${dayDiff(S.today, S.day)}${lg}</div>` +
       '<div class="tks">' + ps.map(p => {
         const arr = pm.get(p.code), cs = ['O', 'A'].filter(c => arr.some(s => s.c === c)).join('');
-        return `<div class="pc tk"><div class="tk-top ${cs}"><div class="pc-h"><b>${esc(p.city)}</b><span>${esc(p.country)}</span></div>` +
-          flightRows(arr) + '</div><div class="cut"></div>' + rtLine(p.code, S.day, S.dir) + '</div>';
+        const head = p.region === rgn ? '' : `<div class="tks-g${isTop(p) ? ' hot' : ''}">${esc(REGION_NAME[p.region] || '기타')}<small>${inRgn(p.region)}곳</small></div>`;
+        rgn = p.region;
+        return head + `<div class="pc tk"><div class="tk-top ${cs}"><div class="pc-h"><b>${esc(p.city)}</b><span>${esc(p.country)}</span></div><div class="fls">` +
+          flightRows(arr) + '</div></div><div class="bk">' + rtLine(p.code, S.day, S.dir) + '</div></div>';
       }).join('') + '</div>';
-    tksNav();
   }
 
   function renderPlaces() {
@@ -942,7 +1008,9 @@
 
   function renderNew() {
     const el = $('viewNew');
-    const list = filtered({ ignoreRegion: false }).filter(isNew).sort((a, b) => b.first.localeCompare(a.first) || a.date.localeCompare(b.date));
+    const newRank = s => { const p = S.places.get(s.p); return isTop(p) ? REGION_RANK[p.region] : 99; };
+    const list = filtered({ ignoreRegion: false }).filter(isNew).sort((a, b) =>
+      newRank(a) - newRank(b) || b.first.localeCompare(a.first) || a.date.localeCompare(b.date));
     if (!list.length) {
       el.innerHTML = '<div class="empty-msg">최근 3일 사이 새로 열린 보너스 좌석이 없어요.<br>처음 한 바퀴를 도는 동안은 비교할 이전 값이 없어 여기 안 나와요.</div>';
       return;
@@ -1057,13 +1125,6 @@
 
     $('dayPanel').scrollIntoView({ behavior: 'smooth', block: window.matchMedia('(max-width: 920px)').matches ? 'start' : 'nearest' });
   });
-  $('dayPanel').addEventListener('click', e => {
-    const b = e.target.closest('button[data-tks]'); if (!b) return;
-    const row = $('dayPanel').querySelector('.tks'); if (!row) return;
-    const card = row.querySelector('.tk'), step = card ? card.offsetWidth + 10 : row.clientWidth * .8;
-    row.scrollBy({ left: Number(b.dataset.tks) * Math.max(step, Math.floor(row.clientWidth / step) * step), behavior: 'smooth' });
-  });
-  window.addEventListener('resize', tksNav);
   document.addEventListener('click', e => {
     const pl = e.target.closest('[data-place]');
     if (pl && !e.target.closest('#placeSheet')) { openPlace(pl.dataset.place, pl.dataset.pick || null); return; }

@@ -55,15 +55,23 @@ sub('      S.status = st;\n', '', 'load status');
 sub('      console.warn(e);\n', '      if (e.link) { lockOut(); return; }\n      console.warn(e);\n', 'load link');
 sub("LS = { cab: 'ml_cabins_v2', dir: 'ml_dir_v1', region: 'ml_region_v1', tab: 'ml_tab_v1', rt: 'ml_rt_v1', fresh: 'ml_fresh_v1' }", "LS = { cab: 'mlf_cabins', dir: 'mlf_dir', region: 'mlf_region', tab: 'mlf_tab', rt: 'mlf_rt', fresh: 'mlf_fresh' }", 'LS');
 
+sub(/로마일 자료에 좌석 종류가 안 적혀/g, '좌석 종류가 안 적혀', '좌석 종류');
+
 // 상태 알약: 마지막으로 새로 읽은 때만
 between('  function r2Info()', '  function renderStatusPill()', `  function statusInfo() {
-    const t = ((S.data && S.data.r2 && S.data.r2.state) || {}).last_run_at;
+    const t = ((S.data && S.data.r2 && S.data.r2.state) || {}).last_ok_at;
     if (!t) return { cls: '', txt: '확인 시각 모름' };
     const age = Date.now() - Date.parse(t);
-    return { cls: age > 3 * 3600e3 ? 'bad' : age > 50 * 6e4 ? 'warn' : 'ok', txt: rel(t) + ' 확인' };
+    return { cls: age > 3 * 86400e3 ? 'bad' : age > 30 * 3600e3 ? 'warn' : 'ok', txt: rel(t) + ' 확인' };
   }
 `, 'statusInfo');
 between('  function renderNotices()', '  function renderSummary()', `  function renderNotices() {
+    const ok = Date.parse(((S.data && S.data.r2 && S.data.r2.state) || {}).last_ok_at || '');
+    if (S.src === 'r2' && ok && Date.now() - ok > 3 * 86400e3) {
+      const d = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' }).format(new Date(ok));
+      $('notices').innerHTML = '<div class="notice"><b>' + d + '</b> 자료예요 — 그 뒤로 닫힌 좌석이 섞여 있을 수 있어요. 예약 전에 <a href="' + KE_PAGE + '" target="_blank" rel="noopener noreferrer">대한항공 보너스 좌석 보기</a>에서 확인하세요.</div>';
+      return;
+    }
     $('notices').innerHTML = S.src === 'r2' ? '' : '<div class="notice">지금은 좌석이 <b>있다 · 없다</b>만 보여요. 예약 전 <b>성인 2명</b>으로 다시 확인하세요.</div>';
   }
 `, 'notices');
