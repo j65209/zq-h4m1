@@ -463,6 +463,7 @@ function put(el, html){ if(el.__h === html) return; el.__h = html; const t = doc
 const FRAMED = window.parent !== window, EMBED = FRAMED && new URLSearchParams(location.search).get('office') === '1';
 const okOrigin = o => /^https:\/\/([a-z0-9-]+\.)?beaduniverse\.kr$/.test(o) || (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
 const UP = (() => { if(!FRAMED) return ''; const a = location.ancestorOrigins; if(a && a.length) return [...a].every(okOrigin) ? a[0] : ''; try{ return new URL(document.referrer).origin; }catch(e){ return ''; } })();
+const DOOR = !FRAMED && new URLSearchParams(location.search).get('from') === 'office' ? window.opener : null;   // 우리 화면의 링크로 열린 새 창
 const S = {st:'boot', tok:'', me:null, d:null, at:0, view:'home', arg:'', q:'', flt:'all', ls:null, open:{}, pic:{}, draft:{}, ov:null, off:false, fail:0, adm:null, admAt:0, busy:{}, scroll:{}, seen:0, from:false,
   pin:'', pass:'', people:[], say:'', bad:false, until:0, wait:false};
 const X = {p:new Map(), it:new Map(), q:new Map(), rows:[]};
@@ -1196,9 +1197,17 @@ window.addEventListener('resize', () => { if(wide !== PHONE()){ wide = PHONE(); 
 
 /* ── 다른 화면 안에 들었을 때 ── */
 let wt = 0;
-function waitTok(){ clearTimeout(wt); wt = setTimeout(() => { if(!S.tok && S.st === 'boot'){ S.st = 'pin'; draw(); } }, 8000); }
+const alone = () => { S.tok = keep('localStorage', 'tl_tok') || ''; S.st = S.tok ? 'app' : 'pin'; draw(); if(S.tok) load(); };   // 링크를 연 창이 답이 없으면 이 기기 열쇠로
+function waitTok(){ clearTimeout(wt); wt = setTimeout(() => { if(!S.tok && S.st === 'boot'){ if(DOOR) return alone(); S.st = 'pin'; draw(); } }, DOOR ? 6000 : 8000); }
 window.addEventListener('message', e => {
-  const m = e.data; if(!FRAMED || S.st === 'blocked' || e.source !== window.parent || !okOrigin(e.origin) || !m || typeof m !== 'object') return;
+  const m = e.data;
+  if(DOOR && e.source === DOOR && okOrigin(e.origin) && m && typeof m === 'object' && S.st === 'boot'){
+    clearTimeout(wt);
+    if(m.tl === 'token' && typeof m.token === 'string' && m.token) keep('localStorage', 'tl_tok', m.token);
+    if(m.tl === 'token' || m.tl === 'none') alone();
+    return;
+  }
+  if(!FRAMED || S.st === 'blocked' || e.source !== window.parent || !okOrigin(e.origin) || !m || typeof m !== 'object') return;
   if(m.tl === 'token' && EMBED && typeof m.token === 'string' && m.token){ if(S.tok === m.token) return; clearTimeout(wt); S.tok = m.token; keep('sessionStorage', 'tl_otok', m.token); S.st = 'app'; if(!S.d) draw(); refresh(); }
   else if(m.tl === 'go' && typeof m.to === 'string' && /^(home|ls|price|quote|pay|admin|p\/\d+)$/.test(m.to)) go(m.to);
 });
@@ -1210,6 +1219,7 @@ document.documentElement.classList.toggle('embed', EMBED);
 where();
 if(FRAMED && !okOrigin(UP)) S.st = 'blocked';
 else if(EMBED){ S.tok = keep('sessionStorage', 'tl_otok') || ''; if(S.tok) S.st = 'app'; else waitTok(); up({tl:'ready'}); }
+else if(DOOR){ history.replaceState(null, '', location.pathname + location.hash); waitTok(); try{ DOOR.postMessage({tl:'ready'}, '*'); }catch(e){} }
 else { S.tok = keep('localStorage', 'tl_tok') || ''; S.st = S.tok ? 'app' : 'pin'; }
 draw();
 if(S.st === 'app') load();
