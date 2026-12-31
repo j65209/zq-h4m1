@@ -184,6 +184,8 @@ main{display:block;max-width:1360px;margin:0 auto;padding:18px calc(16px + var(-
 .pc-n{display:flex;flex-wrap:wrap;gap:12px 30px;align-items:flex-end}
 .pc-n small{display:block;font-size:14px;color:var(--sub)}
 .pc-n .big b{display:block;white-space:nowrap;font-size:clamp(27px,8.6vw,33px);font-weight:700;letter-spacing:-.04em;line-height:1.22}
+.pc-n .big .inc{width:0;min-width:100%;white-space:nowrap}
+@media(max-width:374px){.pc-n .nil{display:none}}
 .pc.fix .big b{color:var(--acc)}
 .pc-n .side b{display:block;font-size:19px;font-weight:600;letter-spacing:-.02em;line-height:1.45}
 .pc-n .side.smp b{color:var(--sub);font-weight:500}
@@ -490,7 +492,7 @@ const noNet = () => { S.fail++; const o = S.fail > 1 || !S.d || navigator.onLine
 let lostAt = 0;
 function lost(){
   const again = Date.now() - lostAt < 10000; lostAt = Date.now();
-  S.tok = ''; S.me = null; S.d = null; S.ov = null; S.adm = null; S.off = false; S.fail = 0; S.wait = false; lastBadge = -1;
+  stash(); S.tok = ''; S.me = null; S.d = null; S.ov = null; S.adm = null; S.off = false; S.fail = 0; S.wait = false; lastBadge = -1;
   keep('localStorage', 'tl_tok', null); keep('sessionStorage', 'tl_otok', null);
   if(EMBED && !again){ S.st = 'boot'; waitTok(); up({tl:'auth'}); } else { S.st = 'pin'; S.pin = ''; S.say = '다시 들어와 주세요'; S.bad = false; }
   draw();
@@ -579,7 +581,7 @@ function quoteFor(r){
   if(!list.length) return null;
   const own = r.c ? (r.c.rows || []).filter(x => !x.off).slice(0, 1).map(x => x.color) : [];
   const cut = v => String(v || '').split(/[^0-9A-Za-z가-힣]+/).map(plain), words = cut(J([r.nm, r.label, ...own], ' ')).filter(w => w.length > 1 && !/발주|제원단|단가|원가계산서/.test(w));
-  return list.find(q => words.includes(plain(q.opt)) || cut(q.opt).some(w => words.includes(w))) || list.find(q => { const t = plain((q.opt || '') + q.name); return words.some(w => t.includes(w)); }) || (X.rows.filter(x => x.p === r.p).length === 1 ? list[0] : null);
+  return list.find(q => words.includes(plain(q.opt)) || cut(q.opt).some(w => words.includes(w))) || list.find(q => { const t = plain((q.opt || '') + q.name); return words.some(w => t.includes(w)); }) || (X.rows.filter(x => x.p.id === r.p.id).length === 1 ? list[0] : null);
 }
 const qText = q => J([MD(q.date), J([nb(q.opt || ''), ok(q.qty) ? N(q.qty) + '개' : ''], ' ')]);
 const tmp = x => x && x.draft ? ' <span class="tmp">가제</span>' : '';
@@ -616,15 +618,31 @@ function go(to){
   to = String(to || 'home').replace(/^#/, '');
   S.scroll[here()] = window.scrollY; pushed = true;
   const same = location.hash.replace(/^#/, '') === to || (!location.hash && to === 'home');
-  if(S.ov){ S.ov = null; drawOv(); if(history.state && history.state.ov){ if(same){ history.back(); route(); } else location.replace('#' + to); return; } }   // 창이 쌓아 둔 자리를 그대로 쓴다
+  if(S.ov){ stash(); S.ov = null; drawOv(); if(history.state && history.state.ov){ if(same){ history.back(); route(); } else location.replace('#' + to); return; } }   // 창이 쌓아 둔 자리를 그대로 쓴다
   if(same) route(); else location.hash = to;
 }
 window.addEventListener('hashchange', route);
 /* 뜨는 창은 휴대폰 뒤로 가기로도 닫힌다 */
 let backTo = null;
-function dropOv(){ const o = S.ov; if(!o) return; if(o.url) URL.revokeObjectURL(o.url); S.ov = null; drawOv(); if(backTo && document.contains(backTo)) try{ backTo.focus({preventScroll:true}); }catch(e){} }
+/* 적던 단가 · 결제 창은 어떻게 닫혀도 적은 것을 남긴다 — 같은 창을 다시 열면 채우고, 저장되면 비운다.
+   보내는 중이거나 답을 못 받은 채 닫혔으면 번호까지 남긴다 (다시 보내도 두 번 저장되지 않게) */
+function stash(){
+  const o = S.ov; if(!o || !o.dk || o.saved) return;
+  const sent = o.tried || o.busy, f = {}; Object.keys(o.f).forEach(k => { if(sent || o.f[k] !== o.f0[k]) f[k] = o.f[k]; });
+  if('unit' in f || 'sep' in f){ f.unit = o.f.unit; f.sep = o.f.sep; }
+  if(Object.keys(f).length) S.draft[o.dk] = sent ? {f, id:o.id} : {f}; else delete S.draft[o.dk];
+  keepDraft();
+}
+function resume(o){
+  const d = S.draft[o.dk]; o.f0 = {...o.f};
+  if(!d || !d.f || (d.f.quote && (!X.q.get(d.f.quote) || (o.f.quote && o.f.quote !== d.f.quote)))) return o;
+  Object.assign(o.f, d.f, d.f.doc && !P(d.f.doc) ? {doc:''} : {}); o.step = 1; o.back = true; if(d.id){ o.id = d.id; o.tried = true; }
+  return o;
+}
+const backT = o => o.back ? '<p class="sub sm" data-key="back">적던 것을 채웠어요</p>' : '';
+function dropOv(){ const o = S.ov; if(!o) return; stash(); if(o.url) URL.revokeObjectURL(o.url); S.ov = null; drawOv(); if(backTo && document.contains(backTo)) try{ backTo.focus({preventScroll:true}); }catch(e){} }
 window.addEventListener('popstate', () => { if(S.ov && !(history.state && history.state.ov)) dropOv(); });
-function openOv(o){ const had = !!S.ov; hush(); o.t0 = Date.now(); if(!had) backTo = document.activeElement; S.ov = o; if(!had) history.pushState({ov:1}, ''); drawOv(true); }
+function openOv(o){ const had = !!S.ov; stash(); hush(); o.t0 = Date.now(); if(!had) backTo = document.activeElement; S.ov = o; if(!had) history.pushState({ov:1}, ''); drawOv(true); }
 function closeOv(){ if(!S.ov) return; const st = history.state && history.state.ov; dropOv(); if(st) history.back(); }
 
 /* ── 그리기 ── */
@@ -658,7 +676,7 @@ function vPin(brand){
     <div class="dots${S.bad && !S.pin && !w ? ' shake' : ''}" role="img" aria-label="${S.pin.length}자리 넣음">${[0, 1, 2, 3].map(i => `<i class="${S.pin.length > i ? 'on' : ''}"></i>`).join('')}</div>
     <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-a="k" data-k="${n}"${dis}>${n}</button>`).join('')}<span></span><button data-a="k" data-k="0"${dis}>0</button><button class="t" data-a="k" data-k="x"${dis}>지우기</button></div></div>`;
 }
-const vWho = brand => `<div class="gate">${brand}<div class="say${S.bad ? ' bad' : ''}" role="status">${E(S.say || '누구신가요?')}</div><div class="who">${S.people.map(p => `<button data-a="who" data-k="${E(p.k)}"${S.wait ? ' disabled' : ''}>${E(p.n)}</button>`).join('')}</div></div>`;
+const vWho = brand => `<div class="gate">${brand}<div class="say${S.bad ? ' bad' : ''}" role="status">${E(S.say || '누구신가요?')}</div><div class="who">${S.people.map(p => `<button data-a="who" data-k="${E(p.k)}"${S.wait ? ' disabled' : ''}>${E(p.n)}</button>`).join('')}</div><button class="btn q" data-a="repin"${S.wait ? ' disabled' : ''}>번호 다시 넣기</button></div>`;
 async function key(k){
   if(S.st !== 'pin' || S.wait || left()) return;
   if(k === 'x'){ S.pin = S.pin.slice(0, -1); draw(); return; }
@@ -722,15 +740,21 @@ function vProduct(){
     ${bare.length ? `<p class="nop">${bare.length === p.colors.length ? '컬러' : '사진 없는 컬러'} · ${E(bare.join(' · '))}</p>` : ''}</div>
     <div><div class="ti"><h1>${E(nameOf(p))}${tmp(p)}</h1>${p.ko && p.en ? `<div class="sub">${E(p.en)}</div>` : ''}</div>
     <div class="pcs">${rs.map(r => pcard(r, rs.length)).join('')}</div>${writes() ? `<div class="acts" style="margin-top:8px"><button class="btn q" data-a="more-price" data-doc="${E(p.id)}">다른 컬러로 단가 적기</button></div>` : ''}</div></div>
-    <div class="secs">${(p.sections || []).map(s => section(s, p)).join('')}${samples(p)}<div class="two" data-key="two">${quotesOf(p)}${memo(p.id, '메모')}</div></div>`;
+    <div class="secs">${(p.sections || []).map(s => section(s, p)).join('')}${samples(p)}<div class="two" data-key="two">${quotesOf(p)}${memo(p.id, '함께 보는 메모')}</div></div>`;
 }
 const isOpen = (k, def) => S.open[k] === undefined ? def : S.open[k];
 const fold = (k, def, on) => `data-a="fold" data-k="${E(k)}" data-def="${def ? 1 : 0}" aria-expanded="${on}"`;
+/* 완사입 단가에 든 더스트백 · 라벨 (봉재비는 만드는 값이라 빼고). 합계를 직접 적은 표는 줄을 더한 값이 아니라서 적지 않는다 */
+function packOf(c){
+  const l = !c || c.own ? [] : (c.rows || []).filter(x => !x.off && !x.ship && x.sum > 0 && /더스트백|라벨/.test(x.name) && !/봉[재제]/.test(x.name)), v = l.reduce((t, x) => t + x.sum, 0);
+  return v > 0 ? `${J(['더스트백', '라벨'].filter(k => l.some(x => x.name.includes(k))))} ${W(v)} 포함` : '';
+}
+const same = (a, b) => Math.abs(a - b) < .005;
 function pcard(r, many){
-  const {c, fixed:f} = r, q = quoteFor(r), big = f ? f.unit : c ? c.unit : null, R = `data-r="${E(r.key)}"`, head = f ? '확정 단가' : '완사입 단가';
+  const {c, fixed:f} = r, q = quoteFor(r), big = f ? f.unit : c ? c.unit : null, pk = packOf(c), eq = !!c && same(big, c.unit), pad = pk && eq ? '<small class="nil">&nbsp;</small>' : '', R = `data-r="${E(r.key)}"`, head = f ? '확정 단가' : '완사입 단가';
   let h = `<section class="pc${f ? ' fix' : ''}" data-key="pc:${E(r.key)}"><div class="pc-h"><h2>${E(r.nm || (big != null ? head : '단가'))}</h2>${chip(rowChip(r))}</div>`;
-  if(big != null || q) h += `<div class="pc-n">${big != null ? `<div class="big">${r.nm ? `<small>${head}</small>` : ''}<b>${W(big)}</b><small>부가세 포함 · 국내 배송비 제외</small></div>` : ''}
-    ${f && c && Math.abs(c.unit - f.unit) >= .01 ? `<div class="side"><small>원가계산서</small><b>${W(c.unit)}</b><small>&nbsp;</small></div>` : ''}${q ? `<div class="side${q.sample ? ' smp' : ''}"><small>${q.sample ? '샘플 견적' : '최근 견적'}</small><b>${W(q.price)}</b><small>${E(qText(q))}</small></div>` : ''}</div>`;
+  if(big != null || q) h += `<div class="pc-n">${big != null ? `<div class="big">${r.nm ? `<small>${head}</small>` : ''}<b>${W(big)}</b><small>부가세 포함 · 국내 배송비 제외</small>${pk && eq ? `<small class="inc">${pk}</small>` : ''}</div>` : ''}
+    ${f && c && !eq ? `<div class="side"><small>원가계산서</small><b>${W(c.unit)}</b><small>&nbsp;</small></div>` : ''}${q ? `<div class="side${q.sample ? ' smp' : ''}"><small>${q.sample ? '샘플 견적' : '최근 견적'}</small><b>${W(q.price)}</b><small>${E(qText(q))}</small>${pad}</div>` : ''}</div>${pk && f && !eq ? `<p class="sub sm">원가계산서에 ${pk}</p>` : ''}`;
   if(f) h += `<p class="sub sm">${E(J([`${AT(f.fixed_at || f.at)} ${f.fixed_by || f.by} 확정`, f.qty_note, f.ack_at ? `투엘 확인 ${AT(f.ack_at)}` : '투엘 확인 전']))}${has(f.memo) ? `<br>${E(f.memo)}` : ''}</p>${drift(r)}`;
   r.offers.forEach(o => { h += `<div class="of" data-key="of:${E(o.id)}"><div><div class="n">${W(o.unit)}</div><div class="sub sm">${E(J([o.by + ' 제안', AT(o.at), o.qty_note]))}</div>${has(o.memo) ? `<div class="sm">${E(o.memo)}</div>` : ''}</div><div class="acts">${writes() && (mine(o.by) || cof()) ? `<button class="btn q" data-a="drop" data-id="${E(o.id)}">거두기</button>` : ''}${can('fix') ? `<button class="btn a" data-a="fix-offer" data-id="${E(o.id)}">확정</button>` : ''}</div></div>`; });
   const b = [];
@@ -809,7 +833,7 @@ function memo(doc, t){
   const ns = S.d.notes.filter(n => String(n.doc || 0) === String(doc)).sort((a, b) => ms(a.at) - ms(b.at)), k = 'note:' + doc, v = S.draft[k] || '', w = writes();
   if(!w && !ns.length) return '';
   return `<section class="sec memo" data-key="memo:${E(doc)}"><h2>${t}</h2><ul>${ns.map(n => `<li data-key="n:${E(n.id)}"><div class="mh"><b>${E(n.by)}</b>${E(AT(n.at))}${w && S.me && n.by_k === S.me.k ? `<button data-a="note-del" data-id="${E(n.id)}">지우기</button>` : ''}</div><div class="pre">${E(n.body)}</div></li>`).join('')}</ul>
-    ${w ? `<form data-s="note" data-doc="${E(doc)}"><textarea class="in" rows="1" data-d="${E(k)}" maxlength="1000" placeholder="메모 남기기" aria-label="메모">${E(v)}</textarea><button class="btn p"${S.busy[k] || !has(v) ? ' disabled' : ''}>남기기</button></form>` : ''}</section>`;
+    ${w ? `<form data-s="note" data-doc="${E(doc)}"><textarea class="in" rows="1" data-d="${E(k)}" maxlength="1000" placeholder="메모 남기기" aria-label="${t}">${E(v)}</textarea><button class="btn p"${S.busy[k] || !has(v) ? ' disabled' : ''}>남기기</button></form>` : ''}</section>`;
 }
 
 /* ── 라인시트 ── */
@@ -900,16 +924,16 @@ function vAdmin(){
   if(!a) return '<div class="none"><div class="spin" style="margin:0 auto"></div></div>';
   const bs = a.boards || [], its = a.items || [], dv = a.devices || [], fr = freshDev(), on = l => `<span>${l.filter(x => x.on).length}/${l.length}</span>`, bz = k => S.busy['s:' + k] ? ' disabled' : '';
   const sw = (k, x, t) => `<button class="swi" role="switch" aria-checked="${!!x}" aria-label="${E(t)}" data-a="share" data-k="${E(k)}" data-on="${x ? 0 : 1}"${bz(k)}><i></i></button>`;
-  const sws = (k, x, t) => `<div class="swt">${x.auto != null && !!x.on !== !!x.auto ? `<button class="btn q" data-a="share" data-k="${E(k)}" data-on="auto"${bz(k)}>자동으로</button>` : ''}${sw(k, x.on, t + ' 보이기')}</div>`;
+  const sws = (k, x, t) => `<div class="swt">${x.auto != null && !!x.on !== !!x.auto ? `<button class="btn q" data-a="share" data-k="${E(k)}" data-on="auto"${bz(k)}>자동으로</button>` : ''}${sw(k, x.on, J([t, word('show')], ' '))}</div>`;
   const nm = (t, w) => `<div class="nm">${E(t)}${w.filter(has).map(v => `<small>${E(v)}</small>`).join('')}</div>`, row = (k, x, t, cls) => `<div class="ar${cls || ''}" data-key="a:${E(k)}">${nm(t, [x.why])}${sws(k, x, t)}</div>`;
   const dev = (d, isNew) => `<div class="ar dv" data-key="d:${E(d.id)}">${nm((d.n || d.who || '') + (d.me ? ' · 이 기기' : ''), [d.dev, `마지막 ${AT(d.last || d.at)} · 처음 ${AT(d.at)}`])}<div class="acts">${isNew ? `<button class="btn p" data-a="dev-ok" data-id="${E(d.id)}"${S.busy['d:' + d.id] ? ' disabled' : ''}>우리 기기 맞아요</button>` : ''}${d.me ? '' : `<button class="btn bad" data-a="dev-off" data-id="${E(d.id)}">끊기</button>`}</div></div>`;
   const seasons = [...new Map(its.map(x => [String(x.ls), x.lsName]))];
   // 서버가 준 번호(k)를 그대로 돌려준다. 글이 없는 단추는 그리지 않는다
   const hb = (k, v, n) => n ? `<button class="btn" data-a="share" data-k="${E(k)}" data-on="${v}"${bz(k)}>${E(n)}</button>` : '';
-  const hr = h => { const b = h.st === 'no' ? '' : (h.st === 'on' ? '' : hb(h.k, 1, word('show'))) + (h.st === 'off' ? '' : hb(h.k, 0, word(h.st === 'on' ? 'hide' : 'keep'))); return `<div class="ar wt" data-key="w:${E(h.k)}"><div class="wb">${pic(h.img, J([h.where, h.why]))}<div>${nm(h.where, [h.why])}${has(h.text) ? `<div class="wx">${E(h.text)}</div>` : ''}</div></div>${b ? `<div class="acts">${b}</div>` : ''}</div>`; };
+  const hr = h => { const b = h.st === 'no' ? '' : (h.st === 'on' || h.stop ? '' : hb(h.k, 1, word('show'))) + (h.st === 'off' ? '' : hb(h.k, 0, word(h.st === 'on' || h.stop ? 'hide' : 'keep'))); return `<div class="ar wt" data-key="w:${E(h.k)}"><div class="wb">${pic(h.img, J([h.where, h.why]))}<div>${nm(h.where, [h.why])}${has(h.text) ? `<div class="wx">${E(h.text)}</div>` : ''}</div></div>${b ? `<div class="acts">${b}</div>` : ''}</div>`; };
   const hf = st => { const l = picks(st), k = 'adm:' + st, o = isOpen(k, false); return l.length ? `<div class="hf" data-key="g:${st}"><button class="fold" ${fold(k, false, o)}><span>${E(word(st))} <span class="sub">${l.length}</span></span>${ic('down')}</button>${o ? l.map(hr).join('') : ''}</div>` : ''; };
   const wait = picks('wait'), folds = ['off', 'on', 'no'].map(hf).join('');
-  const srow = s => { const k = 'c:' + s.u, st = s.st || (s.on ? 'on' : 'off'), n = s.name === '원가계산서' ? s.name : '원가계산서 · ' + s.name; return `<div class="ar in1" data-key="a:${E(k)}"><div>${nm(n, [s.why])}${st === 'wait' && word('wait') ? chip(['offer', E(word('wait'))]) : ''}</div>${st === 'no' ? '' : `<div class="tg" role="group" aria-label="${E(n)}">${[['on', 1, '보이기'], ['off', 0, word('hide')]].filter(x => x[2]).map(([x, v, w]) => `<button class="${x}${st === x ? ' sel' : ''}" aria-pressed="${st === x}" data-a="share" data-k="${E(k)}" data-on="${v}"${bz(k)}>${E(w)}</button>`).join('')}</div>`}</div>`; };
+  const srow = s => { const k = 'c:' + s.u, st = s.st || (s.on ? 'on' : 'off'), stop = s.stop || a.list.some(h => h.k === k && h.stop), n = s.name === '원가계산서' ? s.name : '원가계산서 · ' + s.name; return `<div class="ar in1" data-key="a:${E(k)}"><div>${nm(n, [s.why])}${st === 'wait' && word('wait') ? chip(['offer', E(word('wait'))]) : ''}</div>${st === 'no' ? '' : `<div class="tg" role="group" aria-label="${E(n)}">${[['on', 1, stop && st !== 'on' ? '' : word('show')], ['off', 0, word('hide')]].filter(x => x[2]).map(([x, v, w]) => `<button class="${x}${st === x ? ' sel' : ''}" aria-pressed="${st === x}" data-a="share" data-k="${E(k)}" data-on="${v}"${bz(k)}>${E(w)}</button>`).join('')}</div>`}</div>`; };
   return `${has(a.note) ? `<p class="sub sm" data-key="h:note">${E(a.note)}</p>` : ''}${wait.length ? `<h2 class="pg" data-key="h:wait">${E(word('wait'))} <span>${wait.length}</span></h2><div class="ad" data-key="g:wait">${wait.map(hr).join('')}</div>` : ''}${fr.length ? `<h2 class="pg" data-key="h:new">새 기기 <span>${fr.length}</span></h2><div class="ad" data-key="g:new">${fr.map(d => dev(d, 1)).join('')}</div>` : ''}${folds ? `<div class="hfs" data-key="hfs">${folds}</div>` : ''}
     <h2 class="pg" data-key="h:m">매칭보드 ${on(bs)}</h2><div class="ad" data-key="g:m">${bs.map(b => row('m:' + b.id, b, b.title) + (b.on ? (b.sheets || []).map(srow).join('') : '')).join('')}</div>
     ${seasons.map(([id, t]) => { const l = its.filter(x => String(x.ls) === id); return `<h2 class="pg" data-key="h:l${E(id)}">라인시트 ${E(t)} ${on(l)}</h2><div class="ad" data-key="g:l${E(id)}">${l.map(x => { const k = 'l:' + x.u; return `<div class="ar l3" data-key="a:${E(k)}">${nm(x.name, [x.why])}${sws(k, x, x.name)}<div class="ln"><select class="in" data-link="${E(x.u)}" aria-label="${E(x.name)} 매칭보드"${S.busy['link:' + x.u] ? ' disabled' : ''}><option value="0"${x.doc == null ? ' selected' : ''}>매칭보드 없음</option>${bs.map(b => `<option value="${E(b.id)}"${x.doc === b.id ? ' selected' : ''}>${E(b.title)}</option>`).join('')}<option value="auto">이름으로 자동 잇기</option></select></div></div>`; }).join('')}</div>`; }).join('')}
@@ -932,32 +956,40 @@ const early = o => o.busy || Date.now() - o.t0 < 350;   // 두 번 톡 눌러 �
 /* 단가 제안 · 확정 */
 function openPrice(r, o){
   const c = r && r.c, of = o.offer || null, pre = of ? of.unit : o.fix && !o.own && c ? c.unit : null;
-  openOv({k:'price', id:uid(), doc:r ? r.p.id : o.doc, r, c, fix:!!o.fix, both:!!o.both, offer:of, free:!r || (!c && !r.nm), step:pre == null ? 1 : 2, f:{label:!r ? '' : c || !r.u ? r.label : r.nm, unit:N(pre), sep:false, qty:of ? of.qty_note || '' : '', memo:''}});
+  openOv(resume({k:'price', dk:`ov:price:${of ? of.id : (r ? r.key : o.doc) + (o.fix ? ':fix' : '')}`, id:uid(), doc:r ? r.p.id : o.doc, r, c, fix:!!o.fix, both:!!o.both, offer:of, free:!r || (!c && !r.nm), step:pre == null ? 1 : 2, f:{label:!r ? '' : c || !r.u ? r.label : r.nm, unit:N(pre), sep:false, qty:of ? of.qty_note || '' : '', memo:''}}));
 }
+/* 창을 연 뒤에 원가계산서가 바뀌었는지 — 바뀐 원가계산서 */
+function moved(o){ const p = o.c && P(o.doc), c = p && (p.costs || []).find(c => c.u === o.c.u); return c && !same(c.unit, o.c.unit) ? c : null; }
+const alertT = t => t ? `<div class="warn" role="alert">${E(t)}</div>` : '';
+/* 서버가 되물으면 그 글을 창 안에 보이고, 한 번 더 누르면 그대로 저장한다 */
+const asks = (o, ...errs) => j => { if(!errs.includes(j.error)) return false; o.busy = false; o.again = j.msg || '그 사이에 바뀐 것이 있어요'; o.t0 = Date.now(); if(S.ov === o) drawOv(); else say(o.again, 1); return true; };
 const unitOf = f => { const n = PN(f.unit); return n ? Math.round((f.sep ? n * 1.1 : n) * 100 + 1e-6) / 100 : null; };
 function oPrice(o){
-  const p = P(o.doc), n = unitOf(o.f), t = o.fix ? '단가 확정' : '단가 제안', bz = o.busy ? ' disabled' : '', nm = o.free ? o.f.label.trim() : o.r.nm, q = o.r && quoteFor(o.r);
-  if(o.step === 2) return sheet(o, t, cf([['상품', nameOf(p)], ['이름', nm], ['단가', W(n), 'bigv'], ['기준', '부가세 포함 · 국내 배송비 제외'], ['적은 값', o.f.sep ? `부가세 별도 ${W(PN(o.f.unit))}` : ''], ['수량 조건', o.f.qty], ['메모', o.f.memo || (o.offer && o.offer.memo)]]), `<button class="btn" data-a="p-back"${bz}>고치기</button><button class="btn ${o.fix ? 'a' : 'p'}" data-a="p-save" data-first${bz}>${o.busy ? '저장하는 중' : o.fix ? '이 단가로 확정' : '이 단가로 제안'}</button>`);
+  const p = P(o.doc), n = unitOf(o.f), t = o.fix ? '단가 확정' : '단가 제안', bz = o.busy ? ' disabled' : '', nm = o.free ? o.f.label.trim() : o.r.nm, q = o.r && quoteFor(rowBy(o.r.key) || o.r), now = moved(o), al = alertT(o.again || (now ? `원가계산서가 ${W(o.c.unit)} → ${W(now.unit)}으로 바뀌었어요` : ''));
+  if(o.step === 2) return sheet(o, t, al + cf([['상품', nameOf(p)], ['이름', nm], ['단가', W(n), 'bigv'], ['기준', J(['부가세 포함 · 국내 배송비 제외', o.c && same(n, o.c.unit) ? packOf(o.c) : ''], '\n')], ['최근 견적', q && !q.sample && !same(n, q.price) ? `${W(q.price)} (차이 ${W(Math.abs(n - q.price))})` : ''], ['적은 값', o.f.sep ? `부가세 별도 ${W(PN(o.f.unit))}` : ''], ['수량 조건', o.f.qty], ['메모', o.f.memo || (o.offer && o.offer.memo)]]), `<button class="btn" data-a="p-back"${bz}>고치기</button><button class="btn ${o.fix ? 'a' : 'p'}" data-a="p-save" data-first${bz}>${o.busy ? '저장하는 중' : o.again ? '그래도 확정' : o.fix ? '이 단가로 확정' : '이 단가로 제안'}</button>`);
   const cols = o.free && p ? [...new Set((p.colors || []).map(c => c.ko || c.en).filter(has))] : [], fill = [];
-  if(o.c) fill.push(['원가계산서', o.c.unit]); if(q && !q.sample) fill.push(['최근 견적', q.price]);
-  return sheet(o, o.both ? '단가 적기' : t, `<p class="b">${E(J([nameOf(p), o.free ? '' : nm]))}</p>
+  if(o.c) fill.push(['원가계산서', (now || o.c).unit]); if(q && !q.sample) fill.push(['최근 견적', q.price]);
+  return sheet(o, o.both ? '단가 적기' : t, `${al}${backT(o)}<p class="b">${E(J([nameOf(p), o.free ? '' : nm]))}</p>
     ${o.free ? `<div class="fd">${fd('컬러 · 이름', `<input class="in" data-f="label" value="${E(o.f.label)}" maxlength="60" autocomplete="off">`)}${cols.length > 1 ? `<div class="pk">${cols.map(c => `<button type="button" data-a="p-label" data-v="${E(c)}" class="${o.f.label === c ? 'on' : ''}">${E(c)}</button>`).join('')}</div>` : ''}</div>` : ''}
     <div class="fd">${fd(o.f.sep ? '부가세 뺀 단가' : '단가 (부가세 포함 · 국내 배송비 제외)', `<span class="won"><input class="in big" data-f="unit" data-first inputmode="decimal" value="${E(o.f.unit)}" maxlength="14" autocomplete="off"></span>`)}${fill.length ? `<div class="pk">${fill.map(x => `<button type="button" data-a="p-fill" data-v="${E(x[1])}">${x[0]} <b>${W(x[1])}</b></button>`).join('')}</div>` : ''}</div>
     <label class="ck"><input type="checkbox" data-f="sep"${o.f.sep ? ' checked' : ''}>부가세 별도로 적기</label>${o.f.sep ? `<div class="calc" data-key="calc"><span>부가세 포함</span><b>${n == null ? '–' : W(n)}</b></div>` : ''}
-    ${fd('수량 조건', `<input class="in" data-f="qty" value="${E(o.f.qty)}" maxlength="60" placeholder="예: 500개 이상" autocomplete="off">`)}${fd('메모', `<textarea class="in" rows="2" data-f="memo" maxlength="300">${E(o.f.memo)}</textarea>`)}`, o.both ? '<button class="btn" data-a="p-next" data-fix="0">제안</button><button class="btn a" data-a="p-next" data-fix="1">확정</button>' : '<button class="btn p" data-a="p-next">다음</button>');
+    ${fd('수량 조건', `<input class="in" data-f="qty" value="${E(o.f.qty)}" maxlength="60" placeholder="예: 500개 이상" autocomplete="off">`)}${fd('함께 보는 메모', `<textarea class="in" rows="2" data-f="memo" maxlength="300">${E(o.f.memo)}</textarea>`)}`, o.both ? '<button class="btn" data-a="p-next" data-fix="0">제안</button><button class="btn a" data-a="p-next" data-fix="1">확정</button>' : '<button class="btn p" data-a="p-next">다음</button>');
 }
 function savePrice(o){
   if(early(o)) return;
-  const n = unitOf(o.f), x = o.offer, same = x && o.fix && Math.abs(x.unit - n) < .005 && o.f.qty === (x.qty_note || '') && !has(o.f.memo);
+  const n = unitOf(o.f), x = o.offer, asIs = x && o.fix && same(x.unit, n) && o.f.qty === (x.qty_note || '') && !has(o.f.memo);
   o.busy = true; o.err = ''; drawOv();
-  send(o, same ? 'price_fix' : 'price_offer', same ? {id:x.id} : {id:o.id, doc:o.doc, cost_u:o.c ? o.c.u : null, label:o.f.label.trim(), unit:n, qty_note:o.f.qty.trim(), memo:o.f.memo.trim(), fix:o.fix}, o.fix ? '단가를 확정했어요' : '단가를 제안했어요');
+  // 확정은 창을 열 때 본 원가를 같이 보낸다 — 그 사이 바뀌었으면 서버가 되묻는다
+  send(o, asIs ? 'price_fix' : 'price_offer', Object.assign(asIs ? {id:x.id} : {id:o.id, doc:o.doc, cost_u:o.c ? o.c.u : null, label:o.f.label.trim(), unit:n, qty_note:o.f.qty.trim(), memo:o.f.memo.trim(), fix:o.fix}, o.fix ? {seen:o.c ? o.c.unit : null} : {}, o.again ? {force:true} : {}),
+    o.fix ? '단가를 확정했어요' : '단가를 제안했어요', j => asks(o, 'cost')(j) && (refresh(), true));
 }
-/* 보내고 → 닫고 → 새로 받기. 안 되면 창은 그대로 두고 까닭을 보인다 */
+/* 보내고 → 닫고 → 새로 받기. 안 되면 창은 그대로 두고 까닭을 보인다 — 그 사이 바뀐 것이면 뒤에서 새로 받아 둔다 */
+const stale = j => j.error === 'gone' || j.error === 'no';
 async function send(o, a, body, msg, on){
-  const done = () => { o.busy = false; if(S.ov === o) closeOv(); say(msg); }, no = t => { o.busy = false; o.err = t; if(S.ov === o) drawOv(); else say(t, 1); return null; };
+  const done = () => { o.busy = false; o.saved = true; if(o.dk){ delete S.draft[o.dk]; keepDraft(); } if(S.ov === o) closeOv(); say(msg); }, no = t => { o.busy = false; o.err = t; if(S.ov === o) drawOv(); else say(t, 1); return null; };
   try{
     const j = await call(a, body);
-    if(!j.ok){ if(j.error === 'auth' || (on && on(j))) return null; return no(j.msg || '저장하지 못했어요'); }
+    if(!j.ok){ if(j.error === 'auth' || (on && on(j))) return null; no(j.msg || '저장하지 못했어요'); if(stale(j)) refresh(); return null; }
     done(); await refresh();
     return j;
   }catch(e){
@@ -978,21 +1010,21 @@ function autoAmt(f){
 }
 const kindOf = q => reqsOf(q).length ? '잔금' : /선금/.test((q.terms || {}).pay || '') ? '선금' : '전액';
 function pickQuote(o, q){ const f = o.f; f.quote = q ? q.id : ''; f.kind = q ? kindOf(q) : f.kind; f.title = q ? q.title : ''; f.doc = ''; f.amount = N(autoAmt(f)); }
-function openPay(id){ const o = {k:'pay', id:uid(), step:1, f:{quote:'', kind:'샘플비', title:'', amount:'', due:'', memo:'', doc:''}}, q = id && X.q.get(id); if(q) pickQuote(o, q); openOv(o); }
+function openPay(id){ const o = {k:'pay', dk:'ov:pay:' + (id || ''), id:uid(), step:1, f:{quote:'', kind:'샘플비', title:'', amount:'', due:'', memo:'', doc:''}}, q = id && X.q.get(id); if(q) pickQuote(o, q); openOv(resume(o)); }
 function oPay(o){
   const f = o.f, q = f.quote && X.q.get(f.quote), bz = o.busy ? ' disabled' : '', had = q ? sumOf(reqsOf(q)) : 0;
-  if(o.step === 2) return sheet(o, '결제 요청', (o.again ? `<div class="warn" role="alert">${E(o.again)}</div>` : '') + cf([['금액', W(PN(f.amount)), 'bigv'], ['종류', f.kind], ['내용', f.title], ['견적서', q ? `${MD(q.date)} · ${W(q.total)}` : ''], ['상품', f.doc ? nameOf(P(f.doc)) : ''], ['날짜', f.due ? MD(f.due) + '까지' : ''], ['계좌', q && q.terms ? q.terms.account : ''], ['메모', f.memo]]), `<button class="btn" data-a="p-back"${bz}>고치기</button><button class="btn p" data-a="y-save" data-first${bz}>${o.busy ? '올리는 중' : o.again ? '한 번 더 요청' : '결제 요청'}</button>`);
-  return sheet(o, '결제 요청', `${fd('견적서', `<select class="in" data-f="quote"><option value="">견적서 없이</option>${S.d.quotes.map(x => `<option value="${E(x.id)}"${x.id === f.quote ? ' selected' : ''}>${E(J([MD(x.date), x.title, W(x.total)]))}</option>`).join('')}</select>`)}
+  if(o.step === 2) return sheet(o, '결제 요청', alertT(o.again) + cf([['금액', W(PN(f.amount)), 'bigv'], ['종류', f.kind], ['내용', f.title], ['견적서', q ? `${MD(q.date)} · ${W(q.total)}` : ''], ['상품', f.doc ? nameOf(P(f.doc)) : ''], ['날짜', f.due ? MD(f.due) + '까지' : ''], ['계좌', q && q.terms ? q.terms.account : ''], ['메모', f.memo]]), `<button class="btn" data-a="p-back"${bz}>고치기</button><button class="btn p" data-a="y-save" data-first${bz}>${o.busy ? '올리는 중' : o.again ? '그래도 요청' : '결제 요청'}</button>`);
+  return sheet(o, '결제 요청', `${backT(o)}${fd('견적서', `<select class="in" data-f="quote"><option value="">견적서 없이</option>${S.d.quotes.map(x => `<option value="${E(x.id)}"${x.id === f.quote ? ' selected' : ''}>${E(J([MD(x.date), x.title, W(x.total)]))}</option>`).join('')}</select>`)}
     <div class="fd"><span class="lb">종류</span><div class="sg" role="group" aria-label="종류">${KINDS.map(k => `<button type="button" data-a="y-kind" data-k="${k}" class="${f.kind === k ? 'on' : ''}" aria-pressed="${f.kind === k}">${k}</button>`).join('')}</div></div>
     <div class="fd">${fd('금액 (부가세 포함)', `<span class="won"><input class="in big" data-f="amount" data-first inputmode="numeric" value="${E(f.amount)}" maxlength="15" autocomplete="off"></span>`)}${q && ok(q.total) ? `<p class="sub sm">견적 합계 ${W(q.total)}${had ? ` · 이미 요청 ${W(had)} · 남은 금액 ${W(Math.max(0, q.total - had))}` : f.kind === '선금' ? ` · 선금 ${upPct(q)}%` : ''}</p>` : ''}</div>
     ${fd('내용', `<input class="in" data-f="title" value="${E(f.title)}" maxlength="120" autocomplete="off">`)}
     ${q ? '' : fd('상품', `<select class="in" data-f="doc"><option value="">고르지 않음</option>${S.d.products.map(p => `<option value="${E(p.id)}"${String(p.id) === String(f.doc) ? ' selected' : ''}>${E(nameOf(p))}</option>`).join('')}</select>`)}
-    ${fd('언제까지', `<input class="in" type="date" data-f="due" value="${E(f.due)}" min="${isoDay(today())}">`)}${fd('메모', `<textarea class="in" rows="2" data-f="memo" maxlength="300">${E(f.memo)}</textarea>`)}`, `<button class="btn p" data-a="y-next">다음</button>`);
+    ${fd('언제까지', `<input class="in" type="date" data-f="due" value="${E(f.due)}" min="${isoDay(today())}">`)}${fd('함께 보는 메모', `<textarea class="in" rows="2" data-f="memo" maxlength="300">${E(f.memo)}</textarea>`)}`, `<button class="btn p" data-a="y-next">다음</button>`);
 }
 function savePay(o){
   if(early(o)) return;
   const f = o.f; o.busy = true; o.err = ''; drawOv();
-  send(o, 'pay_add', {id:o.id, kind:f.kind, title:f.title.trim(), amount:Math.round(PN(f.amount)), quote:f.quote || null, doc:f.doc ? +f.doc : null, due:f.due || null, memo:f.memo.trim(), force:!!o.again}, '결제를 요청했어요', j => { if(j.error !== 'dup' && j.error !== 'over') return false; o.busy = false; o.again = j.msg || '이미 올린 요청이 있어요. 한 번 더 올릴까요?'; o.t0 = Date.now(); drawOv(); return true; });
+  send(o, 'pay_add', {id:o.id, kind:f.kind, title:f.title.trim(), amount:Math.round(PN(f.amount)), quote:f.quote || null, doc:f.doc ? +f.doc : null, due:f.due || null, memo:f.memo.trim(), force:!!o.again}, '결제를 요청했어요', asks(o, 'dup', 'over'));
 }
 const ask = o => openOv(Object.assign({k:'ask'}, o));
 const oAsk = o => sheet(o, o.t, `${o.w ? `<div class="warn bad">${E(o.w)}</div>` : ''}${o.b ? `<p class="pre">${E(o.b)}</p>` : ''}${o.rows ? cf(o.rows) : ''}`, `<button class="btn" data-a="x"${o.busy ? ' disabled' : ''}>그만두기</button><button class="btn ${o.c || 'p'}" data-a="ask-ok" data-first${o.busy ? ' disabled' : ''}>${E(o.busy ? '저장하는 중' : o.y)}</button>`);
@@ -1015,8 +1047,10 @@ async function openFile(id){
     const r = await call('file', {quote:id}, true);
     if(!r.ok){ if(r.error !== 'auth') say(r.msg || '원본을 못 열었어요', 1); return; }
     let name = (q && q.file) || '견적서'; try{ name = decodeURIComponent(r.name) || name; }catch(e){}
-    const pdf = r.type === 'application/pdf', im = /^image\/(jpeg|png|webp|gif)$/.test(r.type), type = pdf || im || /officedocument|ms-excel/.test(r.type) ? r.type : 'application/octet-stream', url = URL.createObjectURL(new Blob([r.bytes], {type}));
-    if(pdf || im || PHONE()){ let file = null; try{ file = new File([r.bytes], name, {type}); }catch(e){} openOv({k:'file', url, name, pdf, img:im, file}); }
+    const pdf = r.type === 'application/pdf', im = /^image\/(jpeg|png|webp|gif)$/.test(r.type), type = pdf || im || /officedocument|ms-excel/.test(r.type) ? r.type : 'application/octet-stream', show = pdf || im || PHONE();
+    if(show && S.ov){ say('원본을 받았어요 · 창을 닫고 다시 눌러 주세요'); return; }   // 적던 창을 덮지 않는다
+    const url = URL.createObjectURL(new Blob([r.bytes], {type}));
+    if(show){ let file = null; try{ file = new File([r.bytes], name, {type}); }catch(e){} openOv({k:'file', url, name, pdf, img:im, file}); }
     else { const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); say('견적서를 내려받았어요'); }
   }catch(e){ if(!(e instanceof Net)) throw e; say('원본을 못 열었어요 · 잠시 뒤 다시 눌러 주세요', 1); }
   finally{ delete S.busy[k]; draw(); }
@@ -1036,7 +1070,7 @@ async function quick(k, a, body, msg, only){
   try{ j = await call(a, body); if(j.ok){ if(msg) say(msg); } else if(j.error !== 'auth') say(j.msg || '저장하지 못했어요', 1); }
   catch(e){ if(!(e instanceof Net)) throw e; say('연결이 끊겨 저장하지 못했어요 · 다시 눌러 주세요', 1); }
   delete S.busy[k];
-  if(j && j.ok && !only) await refresh(); else draw();
+  if(j && (j.ok ? !only : stale(j))) await refresh(); else draw();
   return j && j.ok ? j : null;
 }
 
@@ -1045,7 +1079,7 @@ const priceBy = id => S.d.prices.find(x => x.id === id), rowBy = k => X.rows.fin
 const pInfo = x => { const r = rowOf(x); return [['상품', nameOf(P(x.doc))], ['이름', r ? r.nm : x.label], ['단가', W(x.unit), 'bigv'], ['수량 조건', x.qty_note]]; };
 const jump = id => setTimeout(() => { const e = document.getElementById(id); if(e) e.scrollIntoView({block:'start'}); }, 60);
 const ACT = {
-  k:b => key(b.dataset.k), who:b => enter(b.dataset.k), go:b => go(b.dataset.to), x(){ if(S.ov && !S.ov.busy) closeOv(); },
+  k:b => key(b.dataset.k), who:b => enter(b.dataset.k), repin(){ if(S.wait) return; S.st = 'pin'; S.pin = S.pass = S.say = ''; S.people = []; S.bad = false; draw(); }, go:b => go(b.dataset.to), x(){ if(S.ov && !S.ov.busy) closeOv(); },
   back(){ if(S.from) history.back(); else go('home'); S.from = false; },
   flt(b){ S.flt = b.dataset.k; draw(); }, ls(b){ S.ls = b.dataset.k; draw(); },
   fold(b){ const k = b.dataset.k; S.open[k] = !isOpen(k, b.dataset.def === '1'); draw(); },
@@ -1058,7 +1092,7 @@ const ACT = {
   'more-price':b => openPrice(null, {doc:+b.dataset.doc, both:can('fix')}),
   'fix-offer'(b){ const x = priceBy(b.dataset.id), r = x && rowOf(x); if(r) openPrice(r, {fix:1, offer:x}); },
   'p-label'(b){ const o = S.ov; o.f.label = o.f.label === b.dataset.v ? '' : b.dataset.v; const i = $('#ov [data-f=label]'); if(i) i.value = o.f.label; edited(o); drawOv(); },
-  'p-fill'(b){ const o = S.ov; o.f.unit = N(+b.dataset.v); o.f.sep = false; const i = $('#ov [data-f=unit]'); if(i) i.value = o.f.unit; edited(o); drawOv(); },
+  'p-fill'(b){ const o = S.ov, now = moved(o); if(now && same(now.unit, +b.dataset.v)) o.c = now; o.f.unit = N(+b.dataset.v); o.f.sep = false; const i = $('#ov [data-f=unit]'); if(i) i.value = o.f.unit; edited(o); drawOv(); },
   'p-next'(b){ const o = S.ov, no = !o.r && !has(o.f.label) ? '컬러나 이름을 적어 주세요' : unitOf(o.f) == null ? '단가를 숫자로 적어 주세요' : ''; if(b.dataset.fix) o.fix = b.dataset.fix === '1'; if(no){ o.err = no; drawOv(); } else step(o, 2); },
   'p-back'(){ const o = S.ov; o.again = ''; step(o, 1); }, 'p-save':() => savePrice(S.ov),
   drop(b){ const x = priceBy(b.dataset.id); if(x) ask({t:'제안 거두기', rows:pInfo(x), y:'거두기', run:o => send(o, 'price_drop', {id:x.id}, '제안을 거뒀어요')}); },
