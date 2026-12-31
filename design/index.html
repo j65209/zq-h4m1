@@ -474,7 +474,7 @@ const up = m => { if(FRAMED && okOrigin(UP)) try{ window.parent.postMessage(m, U
 /* ── 서버 ── */
 class Net extends Error{}
 async function call(a, body, raw){
-  const tok = S.tok, c = new AbortController(), t = setTimeout(() => c.abort(), raw ? 60000 : a === 'rev' ? 12000 : 25000);
+  const tok = S.tok, c = new AbortController(), t = setTimeout(() => c.abort(), raw ? 60000 : a === 'rev' ? 12000 : a === 'load' && !S.d ? 45000 : 25000);
   let r, j = null;
   try{
     r = await fetch(FN, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(Object.assign({a}, tok ? {token:tok} : {}, body)), cache:'no-store', credentials:'omit', signal:c.signal});
@@ -500,7 +500,7 @@ function lost(){
 let loading = null;
 function load(){
   if(loading) return loading;
-  const tok = S.tok;
+  const tok = S.tok, slow = S.d ? 0 : setTimeout(() => { S.slow = true; draw(); }, 6000);   // 처음 여는데 6초가 넘으면 멈춘 줄 알지 않게 한 줄
   return loading = (async () => {
     try{
       const j = await call('load');
@@ -512,7 +512,7 @@ function load(){
       if(can('admin')) admin();
       return true;
     }catch(e){ if(!(e instanceof Net)) throw e; if(tok === S.tok) noNet(); return false; }
-    finally{ loading = null; }
+    finally{ clearTimeout(slow); S.slow = false; loading = null; }
   })();
 }
 const refresh = async () => { if(loading) await loading; return load(); };
@@ -655,7 +655,7 @@ function draw(){
 function foot(){ const f = $('#ft'); if(!f || !S.at) return; const d = new Date(S.at), t = `디자인팀 자료 · ${p2(d.getHours())}:${p2(d.getMinutes())} 맞춤`; if(f.textContent !== t) f.textContent = t; }
 const cur = () => S.view === 'p' || (S.view === 'admin' && !can('admin')) ? 'home' : S.view;   // 불 켤 메뉴
 const view = () => (S.view === 'p' ? vProduct : {ls:vLs, price:vPrice, quote:vQuote, pay:vPay, admin:vAdmin}[cur()] || vHome)();
-const skel = () => `<div class="grid">${Array.from({length:8}, () => '<div><div class="sk" style="aspect-ratio:1"></div><div class="sk" style="height:18px;margin-top:12px;width:70%"></div><div class="sk" style="height:16px;margin-top:8px;width:45%"></div></div>').join('')}</div>`;
+const skel = () => `${S.slow ? '<div class="warn" role="status" style="margin-bottom:14px;text-align:center">지금 조금 느려요 · 잠시만 기다려 주세요</div>' : ''}<div class="grid">${Array.from({length:8}, () => '<div><div class="sk" style="aspect-ratio:1"></div><div class="sk" style="height:18px;margin-top:12px;width:70%"></div><div class="sk" style="height:16px;margin-top:8px;width:45%"></div></div>').join('')}</div>`;
 function frame(body){
   const c = counts(), on = cur(), fresh = news() > 0;
   const tab = ([k, t, i], cls) => `<button class="tab${on === k ? ' on' : ''}${cls || ''}" data-a="go" data-to="${k}"${on === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${t}</span>${c[k] ? `<span class="bdg">${c[k] > 99 ? '99+' : c[k]}</span>` : ''}</button>`;
