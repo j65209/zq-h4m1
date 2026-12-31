@@ -25,6 +25,7 @@
 | `/office/agents.html` · `/office/meta-ads/report.html` | 에이전트 오피스 · 광고 리포트 | 이 레포 · `j65209/beaduniverse` |
 | `/insta/` | 릴스 메이커 | `j65209/brightbeed-insta` (`data-app`) |
 | `/coferry/` | 코페리 디자인센터 | `j65209/coferry` (`data-app`) |
+| `/design/` | **코페리 × 투엘 디자인 · 생산 앱** (검색 제외) — 상품 · 라인시트 · 원가계산서 · 완사입 단가 확정 · 견적서 · 결제 요청. 화면만 있고 자료는 서버 함수 `tl-design` 이 줌 | 이 레포 `design/index.html` |
 | `/brightbeed/` | 브라이트비드 공구 → **brightbeed.kr 로 넘겨 줌** (고객용 브랜드 주소가 본 주소) | `j65209/brightbeed-catalog` |
 | `/miles/` | 마일리지 항공권 **친구 전용 보기** (PIN 없음, 링크 `#k=` 글자를 서버 함수 `mile-share` 가 확인 · 끊기 = Supabase `mile_share_links.active` false) | 이 레포 `miles/index.html` — 본체를 고치면 `node scripts/build-miles.mjs <mileage/index.html>` 다시 |
 | `/famsale/` | **패밀리세일 모음** (지인 공유용, PIN 없음 · 검색 제외) — 어미새 패밀리세일 · 입장코드 · 주력 상품 정리. 명품 병행 · 리셀은 넣지 않음(사장님 12-10) | 이 레포 `famsale/index.html` — 맥미니 `~/server/famsale` 가 매일 07:30 뒤 취합(어미새 → 클로드 정리)해 이 폴더를 고쳐 push |
