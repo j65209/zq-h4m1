@@ -425,8 +425,8 @@
   const NEW_MS = 72 * 3600e3;
 
   const VIA_ON = false;
-  const KE_PAGE = 'https://www.koreanair.com/booking/book-and-manage/award-seat-availability';
-  const KE_FRESH = 5 * 86400e3;
+  const KE_PAGE = 'https://www.koreanair.com/booking/search?bookingType=A';
+  const KE_FRESH = 26 * 3600e3;
 
   const RT = [2, 5];
 
@@ -512,7 +512,7 @@
     const seen = new Map(), acOf = new Map(), day = new Map(), stDay = new Map(), stAll = new Map();
     for (const a of d.fl || []) {
       if (a[6]) acOf.set(a[3], a[6]);
-      if (Date.now() - Date.parse(a[9]) <= KE_FRESH) push(seen, a[0] + '|' + a[1] + '|' + a[2], { fn: a[3], t: a[4], arrT: a[5], ac: a[6], O: a[7], A: a[8] });
+      if (Date.now() - Date.parse(a[9]) <= KE_FRESH) push(seen, a[0] + '|' + a[1] + '|' + a[2], { fn: a[3], t: a[4], arrT: a[5], ac: a[6], O: a[7], A: a[8], at: a[9] });
     }
     for (const a of d.seats || []) push(day, a[0] + '-' + a[1] + '|' + a[2], { fn: a[3], t: a[4], c: a[5] });
     for (const [fn, date, st] of d.st || []) { stDay.set(fn + '|' + date, st); const m = stAll.get(fn) || {}; m[st] = (m[st] || 0) + 1; stAll.set(fn, m); }
@@ -524,28 +524,17 @@
       return !k ? '' : k.length === 1 || m[k[0]] >= 4 * m[k[1]] ? k[0] : k.slice(0, 2).map(v => v.replace('프레스티지 ', '')).join(' 또는 ');
     };
     const summer = k => k >= k.slice(0, 4) + '-03-28' && k < k.slice(0, 4) + '-10-31';
-
-    const NEAR = [7, -7, 14, -14]; for (let n = 1; n <= 60; n++) if (n !== 7 && n !== 14) NEAR.push(n, -n);
-    const fliesOn = (key, date, c) => {
-      const pick = a => { const m = new Map(); for (const x of a || []) m.set(x.fn, x); return [...m.values()]; };
-      const own = day.get(key + '|' + date), mine = pick((own || []).filter(x => x.c === c));
-      if (mine.length) return mine;
-      if (own) return pick(own);
-      for (const n of NEAR) { const k = addDays(date, n), a = summer(k) === summer(date) && day.get(key + '|' + k); if (a) return pick(a); }
-      return [];
-    };
     for (const [k, x] of S.direct) for (const c of x.c) {
       const p = S.places.get(x.p);
       if (!p) continue;
       const rs = p.routes.filter(r => x.dir === 'out' ? HUBS[r.o] : HUBS[r.d]), r0 = rs[0];
       if (!r0) continue;
       const add = (r, f, n, may) => S.seats.push({ scope: 'koreanair', o: r.o, d: r.d, date: x.date, fn: f.fn || '', t: f.t || '', arrT: f.arrT || '', c, n, al: '대한항공',
-        ac: f.ac || acOf.get(f.fn) || '', st: c === 'O' && f.fn ? seatOf(f.fn, x.date, f.ac) : '', guess: !AC_SEAT[f.ac], may, first: x.at, opened: false, p: x.p, dir: x.dir, hub: x.dir === 'out' ? r.o : r.d, ke: null, kv: 'ok', kvAt: x.at });
+        ac: f.ac || acOf.get(f.fn) || '', st: c === 'O' && f.fn ? seatOf(f.fn, x.date, f.ac) : '', guess: !AC_SEAT[f.ac], may, first: x.at, opened: false, p: x.p, dir: x.dir, hub: may ? '' : x.dir === 'out' ? r.o : r.d, ke: null, kv: 'ok', kvAt: x.at });
       const exact = (seen.get(k) || []).filter(f => f[c] > 0);
       if (exact.length) { exact.forEach(f => add(rs.find(r => (day.get(r.o + '-' + r.d + '|' + x.date) || []).some(y => y.fn === f.fn)) || r0, f, f[c], false)); continue; }
-      const all = rs.flatMap(r => fliesOn(r.o + '-' + r.d, x.date, c).map(f => [r, f]));
-      if (!all.length) add(r0, {}, 0, true);
-      else all.forEach(([r, f]) => add(r, f, 0, true));
+      if ((seen.get(k) || []).some(f => f.at >= x.at)) continue;
+      add(r0, {}, 0, true);
     }
   }
   const okSeat = s => s.kv === 'ok';
@@ -778,13 +767,13 @@
         for (const s of h.list) { const k = s.o + s.fn + '|' + s.c, x = m.get(k); if (!x || (s.n || 0) > (x.n || 0)) m.set(k, s); }
         const fl = [...m.values()]
           .sort((a, b) => (skyOn() ? (a.segs ? 1 : 0) - (b.segs ? 1 : 0) : 0) || (a.t || '').localeCompare(b.t || '') || (a.c === 'O' ? -1 : 1))
-          .map(s => `<span class="rf ${s.c === 'A' ? 'A' : 'O'}${skyOn() ? ' long' : ''}"${seatAttr(s)}>${skyOn() && isSky(s) ? esc(s.al) + ' ' : ''}<b>${esc(fnTxt(s) || '편명 자료 없음')}</b> ${esc(s.t || '')}${arrHtml(s)}` +
+          .map(s => `<span class="rf ${s.c === 'A' ? 'A' : 'O'}${skyOn() ? ' long' : ''}"${seatAttr(s)}>${skyOn() && isSky(s) ? esc(s.al) + ' ' : ''}<b>${esc(fnTxt(s) || '2석 있음')}</b> ${esc(s.t || '')}${arrHtml(s)}` +
             `${s.n ? ` <b>${seatTxt(s.n)}</b>` : ''}${s.segs ? ' ' + esc(viaTxt(s)) : ''}${s.hub === 'GMP' ? ' 김포' : ''}</span>`).join('');
         const kinds = new Map();
         for (const s of [...m.values()].sort((a, b) => (a.c === 'A' ? -1 : 1) - (b.c === 'A' ? -1 : 1))) { const k = seatShort(s); if (!kinds.has(k)) kinds.set(k, s); }
         const kt = [...kinds].map(([k, s]) => `<span class="stx ${s.c === 'A' ? 'A' : 'O'}"${seatAttr(s)}>${esc(k)}</span>`).join(' · ');
         const ok = h.list.some(okSeat);
-        return `<div class="rr${ok ? '' : ' pre'}"><div class="dt">${esc(fmtD(h.date))}<small>${h.n}박 · ${kt}${h.list.some(s => s.may && s.fn) ? ' · 다니는 편' : ''}</small></div><div class="rfs">${fl}</div></div>`;
+        return `<div class="rr${ok ? '' : ' pre'}"><div class="dt">${esc(fmtD(h.date))}<small>${h.n}박 · ${kt}</small></div><div class="rfs">${fl}</div></div>`;
       }).join('')}</div>`;
     }
     if (r.state === 'unk') return `<div class="rt-st unk">${other} 아직 안 봄</div>`;
@@ -846,8 +835,9 @@
   }
 
   const md = t => { try { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date(t)).replace(/\. ?/g, '/').replace(/\/$/, ''); } catch (e) { return ''; } };
+  const mdh = t => md(t) + ' ' + new Date(t).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
   function statusInfo() {
-    if (S.directAt) return { cls: 'ok', txt: '대한항공 확인 ' + md(S.directAt) };
+    if (S.directAt) return { cls: 'ok', txt: '대한항공 확인 ' + mdh(S.directAt) };
     return { cls: 'bad', txt: '최근 확인 자료 없음' };
   }
   function renderStatusPill() {
@@ -857,13 +847,13 @@
 
   function directNotice() {
     const link = `<a href="${KE_PAGE}" target="_blank" rel="noopener noreferrer">대한항공에서 직접 보기</a>`;
-    if (!S.directAt) return `<div class="notice">지금은 최근 닷새 안에 확인한 좌석이 없어요.${S.directOld ? ` 마지막 확인 ${esc(md(S.directOld))}.` : ''} ${link}</div>`;
+    if (!S.directAt) return `<div class="notice">지금은 하루 안에 확인한 좌석이 없어요.${S.directOld ? ` 마지막 확인 ${esc(md(S.directOld))}.` : ''} ${link}</div>`;
     const by = new Map();
     for (const x of S.direct.values()) { if (x.dir !== 'out') continue; const b = by.get(x.p) || [x.date, x.date]; if (x.date < b[0]) b[0] = x.date; if (x.date > b[1]) b[1] = x.date; by.set(x.p, b); }
     const sd = k => { const [, m, d] = k.split('-').map(Number); return m + '/' + d; }, span = b => sd(b[0]) + '~' + sd(b[1]), cnt = {};
     for (const b of by.values()) cnt[span(b)] = (cnt[span(b)] || 0) + 1;
     const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], odd = by.size - cnt[top];
-    return `<div class="notice info"><b>2명 왕복 좌석이 있는 날만 보여요</b> · 대한항공에서 ${esc(md(S.directAt))} 확인 · 본 기간 ${top} 출발 ${cnt[top]}곳${odd ? ` (${odd}곳은 다름)` : ''} · 빈 날은 자리가 없거나 아직 안 본 날 · ${link}</div>`;
+    return `<div class="notice info"><b>2명 왕복 좌석이 있는 날만 보여요</b> · 대한항공에서 ${esc(mdh(S.directAt))} 확인 · 그 뒤 나간 자리는 다음 확인 때 빠져요 · 본 기간 ${top} 출발 ${cnt[top]}곳${odd ? ` (${odd}곳은 다름)` : ''} · 빈 날은 자리가 없거나 아직 안 본 날 · ${link}</div>`;
   }
   function renderNotices() { $('notices').innerHTML = directNotice(); }
   function renderSummary() {
@@ -949,12 +939,12 @@
         const sx = g.find(x => x.c === c && x.st) || g.find(x => x.c === c);
         return `<span class="tag cab ${c}"${seatAttr(sx)}>${CAB[c]}${n ? ' ' + seatTxt(n) : ''}</span>`;
       }).join('') + (() => { const o = g.find(x => x.c === 'O' && x.st), a = (g.find(x => x.ac) || {}).ac; return (o ? `<span class="tag st"${seatAttr(o)}>${esc(o.st.replace('프레스티지 ', ''))}${o.guess ? '<small> 예상</small>' : ''}</span>` : '') + (a ? `<span class="acn">${esc(a)}</span>` : ''); })();
-      const hub = showHub || s.hub === 'GMP' ? `<span class="tag hub">${HUBS[s.hub]}${s.dir === 'out' ? ' 출발' : ' 도착'}</span>` : '';
+      const hub = s.hub && (showHub || s.hub === 'GMP') ? `<span class="tag hub">${HUBS[s.hub]}${s.dir === 'out' ? ' 출발' : ' 도착'}</span>` : '';
       const al = s.al && s.al !== '대한항공' ? `<span class="tag hub">${esc(s.al)}</span>` : '';
       const via = s.segs ? `<span class="tag hub">${esc(viaTxt(s))}</span><span class="mi num">${esc(durTxt(s.dur))}</span>` : '';
       const kx = g.find(x => x.ke && x.ke.st === 'open' && Date.now() - Date.parse(x.ke.at) < KE_FRESH);
       const keTag = kx ? `<span class="tag ke" title="대한항공 공개 현황에서도 이 편 보너스 좌석이 열려 있어요 · ${esc(hm(kx.ke.at))}">대한항공 ✓</span>` : '';
-      return (s.may && g === gs[0] ? `<div class="may">${s.fn ? '2석 있음 · 편은 아직 안 봄 (다니는 편)' : '2석 있음 · 편명 자료 없음'}</div>` : '') + (s.fn ? `<div class="fl${s.may ? ' maybe' : ''}"><b class="num fn">${esc(fnTxt(s))}</b><span class="num tm">${esc(s.t || '')}</span>${arrHtml(s)}${cabs}${al}${via}${hub}${keTag}</div>` : `<div class="fl">${cabs}${hub}</div>`);
+      return (s.may && g === gs[0] ? `<div class="may">${s.fn ? '2석 있음' : '2석 있음 · 어느 편인지는 대한항공에서 확인'}</div>` : '') + (s.fn ? `<div class="fl${s.may ? ' maybe' : ''}"><b class="num fn">${esc(fnTxt(s))}</b><span class="num tm">${esc(s.t || '')}</span>${arrHtml(s)}${cabs}${al}${via}${hub}${keTag}</div>` : `<div class="fl">${cabs}${hub}</div>`);
     }).join('');
   }
   function renderDay() {
